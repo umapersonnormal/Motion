@@ -132,3 +132,14 @@ class EditorTimelineTest {
         assertTrue(k.zipWithNext().all { (a, b) -> b > a })
     }
 }
+
+class SubClipTest {
+    @org.junit.Test fun subClipCopiesRange() {
+        val c = Pose3DReconstructor().reconstruct(Fixtures.capture("warrior.ktcap"))
+        val s = c.subClip(10, 29)
+        org.junit.Assert.assertEquals(20, s.frameCount)
+        org.junit.Assert.assertEquals(c.root(10), s.root(0))
+        org.junit.Assert.assertEquals(c.rotation(29, 5), s.rotation(19, 5))
+        org.junit.Assert.assertEquals(c.sourceTimesUs[10], s.sourceTimesUs[0])
+    }
+}

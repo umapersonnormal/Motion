@@ -111,6 +111,17 @@ class MotionClip(
         contacts.copyOf(), sourceTimesUs.copyOf(), meta, locomotion
     )
 
+    /** New clip containing frames [start..endInclusive] (time restarts at 0). */
+    fun subClip(start: Int, endInclusive: Int): MotionClip {
+        val s = start.coerceIn(0, frameCount - 1); val e = endInclusive.coerceIn(s, frameCount - 1)
+        val n = e - s + 1
+        val snap = snapshot(s, e)
+        return MotionClip(skeleton, fps, n, snap.root, snap.rotations, snap.confidence, snap.contacts,
+            sourceTimesUs.copyOfRange(s, e + 1), meta, locomotion?.let { l ->
+                l.copy(segments = l.segments.filter { it.end >= s && it.start <= e }.map { it.copy(start = maxOf(0, it.start - s), end = minOf(n - 1, it.end - s)) })
+            })
+    }
+
     /** Frame-range snapshot used by undo. */
     fun snapshot(start: Int, endInclusive: Int): ClipSnapshot {
         val s = start.coerceIn(0, frameCount - 1); val e = endInclusive.coerceIn(s, frameCount - 1)

@@ -1,0 +1,125 @@
+KineTrace Mocap — Licenças, créditos e avisos de distribuição
+=============================================================
+
+O código do KineTrace (motor de reconstrução 3D, filtros, cinemática inversa,
+foot locking, editor, exportadores BVH/GLB/FBX/CSV/JSON, renderizador OpenGL ES
+e interface) foi escrito especificamente para este projeto. Nenhum código
+proprietário de Rokoko, QuickMagic, Microsoft (Kinect), Autodesk ou de outros
+aplicativos foi copiado. O exportador FBX é uma implementação própria do
+formato binário FBX 7.4 publicamente documentado; o Autodesk FBX SDK NÃO é
+utilizado nem distribuído.
+
+Todo o processamento acontece no aparelho. O aplicativo não declara permissão
+de Internet: vídeos, landmarks e animações não saem do telefone.
+
+-----------------------------------------------------------------------------
+1. MODELOS DE INTELIGÊNCIA ARTIFICIAL (distribuídos dentro do APK)
+-----------------------------------------------------------------------------
+
+MediaPipe Pose Landmarker (BlazePose GHUM 3D) — variantes Lite, Full e Heavy
+  Arquivos: pose_landmarker_lite.task, pose_landmarker_full.task,
+            pose_landmarker_heavy.task (float16, "latest")
+  Autor:    Google LLC (MediaPipe)
+  Licença:  Apache License 2.0
+  Fonte:    https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+  Modelo:   https://storage.googleapis.com/mediapipe-models/pose_landmarker/
+  Model card: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf
+  Saída usada: 33 landmarks 2D + 33 landmarks 3D métricos ("world landmarks").
+  Observação: a profundidade fornecida pelo modelo é uma ESTIMATIVA aprendida
+  a partir de imagem monocular; não é uma medição.
+
+MediaPipe Hand Landmarker (palm detection + hand landmarks)
+  Arquivo:  hand_landmarker.task (float16, "latest")
+  Autor:    Google LLC (MediaPipe)
+  Licença:  Apache License 2.0
+  Fonte:    https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+  Modelo:   https://storage.googleapis.com/mediapipe-models/hand_landmarker/
+  Model card: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Hand%20Tracking%20(Lite_Full)%20with%20Fairness%20Oct%202021.pdf
+  Saída usada: 21 landmarks por mão (punho e 4 articulações por dedo), 2D e 3D.
+
+Integridade: o build verifica o SHA-256 de cada modelo baixado.
+
+-----------------------------------------------------------------------------
+2. BIBLIOTECAS
+-----------------------------------------------------------------------------
+
+MediaPipe Tasks Vision / Tasks Core 0.10.29 (com.google.mediapipe)
+  Google LLC — Apache License 2.0 — https://github.com/google-ai-edge/mediapipe
+  Inclui TensorFlow Lite / LiteRT (Apache 2.0) e XNNPACK (BSD-3-Clause, Google).
+
+AndroidX / Jetpack (core-ktx 1.17.0, activity-compose 1.11.0, lifecycle 2.9.4,
+  Jetpack Compose BOM 2025.10.01: ui, foundation, material3, material-icons-extended,
+  animation, runtime; collection, savedstate, emoji2, profileinstaller, startup,
+  tracing, exifinterface, concurrent-futures e dependências)
+  The Android Open Source Project — Apache License 2.0
+  https://developer.android.com/jetpack/androidx
+
+AndroidX Media3 1.8.0 (ExoPlayer, UI) — reprodução e comparação do vídeo original
+  The Android Open Source Project — Apache License 2.0
+  https://github.com/androidx/media
+
+Kotlin Standard Library 2.2.21 — JetBrains s.r.o. — Apache License 2.0
+  https://github.com/JetBrains/kotlin
+kotlinx.coroutines 1.10.2 — JetBrains s.r.o. — Apache License 2.0
+  https://github.com/Kotlin/kotlinx.coroutines
+
+Guava 33.3.1-android, failureaccess 1.0.2 — Google LLC — Apache License 2.0
+  https://github.com/google/guava
+Flogger 0.6 — Google LLC — Apache License 2.0 — https://github.com/google/flogger
+Protocol Buffers (protobuf-javalite 4.26.1) — Google LLC — BSD 3-Clause
+  https://github.com/protocolbuffers/protobuf
+Error Prone annotations 2.28.0 — Google LLC — Apache License 2.0
+J2ObjC annotations 3.0.0 — Google LLC — Apache License 2.0
+JSR-305 annotations 3.0.2 — FindBugs — BSD 3-Clause (código) — https://github.com/findbugsproject/findbugs
+Checker Framework qualifiers 3.43.0 / checker-compat-qual 2.5.3 — MIT License
+  https://checkerframework.org
+javax.inject 1 — JSR-330 Expert Group — Apache License 2.0
+JSpecify annotations — Apache License 2.0 — https://jspecify.dev
+Google Android DataTransport 3.x e Firebase Encoders (dependências transitivas do
+  MediaPipe) — Google LLC — Apache License 2.0. O aplicativo remove a permissão de
+  Internet, portanto essas bibliotecas não conseguem transmitir dados.
+
+Ferramentas usadas apenas no desenvolvimento/validação (não distribuídas no APK):
+  Gradle, Android Gradle Plugin, JUnit 4 (EPL 1.0), MediaPipe Python, OpenCV,
+  Khronos glTF-Validator (Apache 2.0), Blender (bpy, GPL) — este último apenas
+  para importar e conferir os arquivos exportados.
+
+-----------------------------------------------------------------------------
+3. FORMATOS DE ARQUIVO
+-----------------------------------------------------------------------------
+BVH (Biovision Hierarchy), glTF 2.0 / GLB (especificação aberta Khronos Group,
+royalty-free), CSV, JSON: formatos abertos.
+FBX: formato da Autodesk. O KineTrace grava FBX 7.4 binário com implementação
+própria, sem o SDK da Autodesk. FBX é marca da Autodesk, Inc.; o KineTrace não é
+afiliado nem endossado pela Autodesk.
+
+-----------------------------------------------------------------------------
+4. AVISOS DE DISTRIBUIÇÃO
+-----------------------------------------------------------------------------
+- Componentes sob Apache License 2.0 são redistribuídos sem modificações; o texto
+  da licença está em https://www.apache.org/licenses/LICENSE-2.0 e é reproduzido
+  resumidamente abaixo. Não há arquivos NOTICE adicionais exigidos pelos
+  componentes acima além dos créditos aqui listados.
+- BSD 3-Clause e MIT exigem a preservação do aviso de copyright e da isenção de
+  garantia, reproduzidos aqui por referência aos repositórios originais.
+- Rokoko, Rokoko Vision, QuickMagic, Kinect, Unity, Unreal Engine, Godot,
+  Blender e Autodesk são marcas de seus respectivos titulares; são citados
+  apenas para indicar compatibilidade/inspiração funcional.
+
+Apache License 2.0 (resumo dos termos essenciais): permite uso, cópia,
+modificação e distribuição, inclusive comercial, desde que se mantenham os
+avisos de copyright e licença, se indiquem modificações e se forneça cópia da
+licença. É fornecido "NO ESTADO EM QUE SE ENCONTRA", SEM GARANTIAS.
+Texto completo: https://www.apache.org/licenses/LICENSE-2.0.txt
+
+-----------------------------------------------------------------------------
+5. LIMITAÇÕES TÉCNICAS (transparência)
+-----------------------------------------------------------------------------
+Uma câmera RGB comum não mede profundidade. No KineTrace:
+- a posição Z de cada articulação vem da estimativa 3D aprendida pelo modelo
+  BlazePose GHUM; a distância até a câmera é estimada por ajuste de perspectiva
+  com um campo de visão assumido; o chão e a inclinação da câmera são estimados
+  pelos contatos dos pés (ou pela postura média, quando não observáveis);
+- articulações com baixa visibilidade, quadros sem detecção e dedos sem
+  rastreamento são marcados como "inferidos" (vermelho no visualizador e na
+  timeline; campo "confidence" nos arquivos JSON/CSV).

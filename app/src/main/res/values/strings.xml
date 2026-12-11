@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KineTrace Mocap</string>
+    <string name="notif_channel_processing">Processamento de captura</string>
+    <string name="notif_processing_title">Analisando movimento</string>
+</resources>

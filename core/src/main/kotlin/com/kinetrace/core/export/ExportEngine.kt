@@ -14,9 +14,12 @@ enum class ExportFormat(val extension: String, val mimeType: String, val label: 
 
 /** Single entry point used by the app and tests to export a clip in any supported format. */
 object ExportEngine {
-    fun export(clip: MotionClip, format: ExportFormat, out: OutputStream, glbIncludeMesh: Boolean = true) {
+    /**
+     * @param bvhUnitScale metres -> BVH units (100 = centimetres, 1 = metres)
+     */
+    fun export(clip: MotionClip, format: ExportFormat, out: OutputStream, glbIncludeMesh: Boolean = true, bvhUnitScale: Double = 100.0) {
         when (format) {
-            ExportFormat.BVH -> OutputStreamWriter(out, Charsets.UTF_8).let { BvhExporter.write(clip, it); it.flush() }
+            ExportFormat.BVH -> OutputStreamWriter(out, Charsets.UTF_8).let { BvhExporter.write(clip, it, BvhExporter.Options(unitScale = bvhUnitScale)); it.flush() }
             ExportFormat.GLB -> GltfExporter.writeGlb(clip, out, GltfExporter.Options(includeMesh = glbIncludeMesh))
             ExportFormat.FBX -> FbxExporter.write(clip, out)
             ExportFormat.CSV -> OutputStreamWriter(out, Charsets.UTF_8).let { CsvExporter.write(clip, it); it.flush() }

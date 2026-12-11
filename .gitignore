@@ -8,3 +8,5 @@ build/
 /captures
 /keystore/*.jks
 !/keystore/README.md
+/app/src/main/assets/models/
+/keystore/keystore.properties
