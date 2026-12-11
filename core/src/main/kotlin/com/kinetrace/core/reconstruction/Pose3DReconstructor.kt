@@ -66,6 +66,10 @@ class Pose3DReconstructor(private val params: ReconstructionParams = Reconstruct
                 if (v < 0.6) candidates.add(p)
             }
         }
+        if (candidates.size < 3) {
+            // Very short clips: no velocity estimate possible, use the lowest foot point of every frame.
+            for (f in 0 until n) if (tracks.hasPose[f]) candidates.add(footIdx.flatMap { idx -> idx.map { tracks.body[f][it] } }.minBy { it.y })
+        }
         var floor = if (params.estimateFloor) FloorEstimator.estimate(candidates) else FloorEstimator.estimate(emptyList())
         if (params.estimateFloor && !floor.fromFit) {
             // Ground plane unobservable (e.g. straight path across the view): use posture as gravity cue.

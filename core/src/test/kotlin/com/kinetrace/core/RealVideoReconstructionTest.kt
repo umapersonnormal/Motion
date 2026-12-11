@@ -105,6 +105,15 @@ class RealVideoReconstructionTest {
         assertEquals(0.0, (r1 - r0).length(), 0.05)
     }
 
+    @Test fun veryShortClipStandsOnTheFloor() {
+        val cap = Fixtures.capture("warrior.ktcap")
+        val short = com.kinetrace.core.capture.CaptureData(cap.header, cap.frames.take(2))
+        val c = Pose3DReconstructor().reconstruct(short)
+        val t = FootContactDetector.footTracks(c)
+        val low = minOf(t.toe[0][0].y, t.toe[1][0].y)
+        assertTrue("lowest toe $low", low in -0.05..0.08)
+    }
+
     @Test fun inPlaceModeRemovesTranslation() {
         val c = reconstruct("face-demographics-walking.ktcap", ReconstructionParams(rootMotion = false))
         for (f in 0 until c.frameCount) { assertEquals(0.0, c.root(f).x, 1e-6); assertEquals(0.0, c.root(f).z, 1e-6) }

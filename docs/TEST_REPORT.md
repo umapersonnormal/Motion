@@ -23,7 +23,7 @@ As capturas `.ktcap` desses vídeos foram geradas com **os mesmos modelos `.task
 ferramenta `tools/extract_capture.py` (mesma lógica de recorte das mãos do app) e ficam em
 `core/src/test/resources/fixtures/`.
 
-## 2. Motor (JVM) — `./gradlew :mocap-core:test` → **58 testes, 0 falhas**
+## 2. Motor (JVM) — `./gradlew :mocap-core:test` → **59 testes, 0 falhas**
 
 | Classe | Testes | O que verifica |
 |---|---|---|
@@ -33,7 +33,7 @@ ferramenta `tools/extract_capture.py` (mesma lógica de recorte das mãos do app
 | CaptureIOTest | 4 | formato binário, arquivo truncado, fixtures reais, ROI das mãos |
 | VideoHelpersTest | 6 | YUV→RGB (BT.709, I420/NV12/P010), rotação 0/90/180/270, amostragem de fps 24–120→30, trecho |
 | SyntheticReconstructionTest | 5 | precisão contra *ground truth* exato (ver §3) |
-| RealVideoReconstructionTest | 5 | 4 vídeos reais: sem NaN, proporções humanas, continuidade, pés no chão, foot locking, inclinação, pose do guerreiro |
+| RealVideoReconstructionTest | 6 | 4 vídeos reais: sem NaN, proporções humanas, continuidade, pés no chão, foot locking, inclinação, pose do guerreiro, clipe de 2 quadros apoiado no chão |
 | HandReconstructionTest | 1 | flexão dos dedos em 4 gestos reais, mão esquerda e direita |
 | ExportTest | 9 | BVH ida e volta, Euler contínuo, GLB, FBX, CSV, JSON, persistência, malha |
 | EditorTimelineTest + SubClipTest | 9 | rotação com propagação, IK, suavizar, remover tremores, corrigir anomalias, interpolar, reverter, desfazer/refazer, timeline, poses-chave, sub-clipe |
@@ -122,13 +122,26 @@ e o teste foi corrigido (rolagem até o botão e "voltar" real); a reexecução 
   ocultando a barra superior (trocado por `TextureView` + EGL próprio); imagem esticada ao
   redimensionar; câmera "seguir" atrasada; seleção pegando falanges; estado de animação obsoleto após
   reprocessar.
-- **Build de lançamento (R8)** instalada no emulador, importação por content URI e análise com
-  MediaPipe: ver §8.
+- **Build de lançamento (R8)** instalada no emulador, importação por content URI da MediaStore e
+  análise completa com MediaPipe — ver §8.
 
 ## 8. Build de lançamento
 
-`app-release.apk` — 68 MB, assinada (v2/v3) com a chave do projeto, minSdk 28, targetSdk 35, ABIs
-arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
+`dist/KineTrace-Mocap-1.0.0.apk` — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
+minSdk 28 (Android 9), targetSdk 35, ABIs arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
+SHA-256 `0ed51190a09c286b5e86bc87cc0683011552cf10720747415218bc4a1a9ba47b`.
+
+Teste da build minificada (variante idêntica com a biblioteca x86_64 adicionada para o emulador):
+1. primeira execução **travou** ao criar o Pose Landmarker: `NoClassDefFoundError
+   com.google.mediapipe.framework.Graph … no caller found on the stack` — o R8 ofuscou o Flogger, que o
+   MediaPipe usa e que localiza o chamador pelo nome da classe;
+2. corrigido com regras `-keep` para `com.google.common.flogger` (`app/proguard-rules.pro`); também passou
+   a marcar como "Análise interrompida" um projeto que ficou "Em análise" após o processo morrer;
+3. reexecução: importação → análise (pose + mãos, fallback GPU→CPU) → reconstrução → área de animação
+   **concluída sem erros**. O caso-limite de um clipe de 2 quadros mostrou o esqueleto acima do chão;
+   corrigido (estimativa do chão para clipes curtos) e coberto por teste.
+
+Lint (`./gradlew :app:lintDebug`): **0 erros**, 14 avisos de estilo (ex.: sugestões de extensões KTX).
 
 ## 9. Desempenho e memória
 
