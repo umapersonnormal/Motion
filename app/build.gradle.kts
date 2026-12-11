@@ -47,6 +47,8 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // -PwithX86 adds the x86_64 library so the minified build can be tested on an emulator
+            if (project.hasProperty("withX86")) ndk { abiFilters += "x86_64" }
         }
         debug {
             applicationIdSuffix = ".debug"

@@ -29,7 +29,8 @@ object VideoImporter {
         val usable = persistOrCopy(context, uri)
         val name = displayName(cr, uri) ?: usable.lastPathSegment ?: "video"
         val mime = cr.getType(uri) ?: guessMime(name)
-        val size = sizeOf(cr, uri)
+        val size = sizeOf(cr, uri).takeIf { it > 0 }
+            ?: (if (usable.scheme == ContentResolver.SCHEME_FILE) File(usable.path!!).length() else -1L)
 
         val ex = MediaExtractor()
         try {

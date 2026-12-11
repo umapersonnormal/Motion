@@ -20,7 +20,11 @@ class ProjectRepository(context: Context) {
     private val _projects = MutableStateFlow<List<Project>>(emptyList())
     val projects: StateFlow<List<Project>> = _projects
 
-    init { refresh() }
+    init {
+        refresh()
+        // A project still "analysing" at process start was interrupted (process killed / crash).
+        for (p in _projects.value) if (p.status == ProjectStatus.ANALYZING) save(p.copy(status = ProjectStatus.FAILED, error = "Análise interrompida"))
+    }
 
     fun dir(id: String) = File(root, id)
     fun captureFile(id: String) = File(dir(id), "capture.ktcap")

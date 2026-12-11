@@ -1,0 +1,149 @@
+# Relatório de testes — KineTrace Mocap 1.0.0
+
+Data: 2026-12-11. Todos os resultados abaixo foram obtidos executando de fato os testes
+(nenhum resultado é estimado). Ambientes:
+
+- **JVM** (motor `:mocap-core`): OpenJDK 21, Linux x86_64.
+- **Android** (testes instrumentados e uso manual): emulador Android 11 (API 30, x86_64) **sem
+  aceleração de hardware** (CPU emulada por software, sem GPU para inferência). É ~50–100× mais lento
+  que um celular real; por isso os testes de IA no aparelho usam poucos quadros.
+- **Validação externa**: Khronos glTF-Validator 2.x (npm) e Blender 5.3 (`bpy`).
+
+## 1. Dados reais usados
+
+| Fonte | Conteúdo | Uso |
+|---|---|---|
+| `openpose/examples/media/video.avi` (CMU, GitHub) | rua movimentada, 2 pessoas abraçadas, de costas | caso difícil: oclusão, troca E/D |
+| `intel-iot-devkit/sample-videos/people-detection.mp4` | várias pessoas atravessando um corredor, câmera alta inclinada, lente grande-angular, 12 fps | chão/inclinação, caminhada, lacunas |
+| `intel-iot-devkit/sample-videos/face-demographics-walking.mp4` | pessoa caminhando em direção à câmera, pés saindo do quadro | profundidade, oclusão dos pés |
+| `mediapipe-assets/pose.jpg` → vídeo estático de 2 s | pose do guerreiro (yoga) | ângulos anatômicos, mãos |
+| `mediapipe-assets/{fist,victory,pointing_up,thumb_up}.jpg` | mãos reais | flexão dos dedos |
+
+As capturas `.ktcap` desses vídeos foram geradas com **os mesmos modelos `.task` do APK** pela
+ferramenta `tools/extract_capture.py` (mesma lógica de recorte das mãos do app) e ficam em
+`core/src/test/resources/fixtures/`.
+
+## 2. Motor (JVM) — `./gradlew :mocap-core:test` → **58 testes, 0 falhas**
+
+| Classe | Testes | O que verifica |
+|---|---|---|
+| MathTest | 9 | quaternions, matrizes, Euler ZXY/XYZ (ida e volta), bases, autovetores |
+| FilteringTest | 6 | One-Euro (sem atraso; transparente em movimento rápido, forte em repouso), Hampel, lacunas, quaternions |
+| InverseKinematicsTest | 3 | IK 2 ossos: 2000 casos aleatórios com erro < 1e-6 m; alvo inalcançável; polo |
+| CaptureIOTest | 4 | formato binário, arquivo truncado, fixtures reais, ROI das mãos |
+| VideoHelpersTest | 6 | YUV→RGB (BT.709, I420/NV12/P010), rotação 0/90/180/270, amostragem de fps 24–120→30, trecho |
+| SyntheticReconstructionTest | 5 | precisão contra *ground truth* exato (ver §3) |
+| RealVideoReconstructionTest | 5 | 4 vídeos reais: sem NaN, proporções humanas, continuidade, pés no chão, foot locking, inclinação, pose do guerreiro |
+| HandReconstructionTest | 1 | flexão dos dedos em 4 gestos reais, mão esquerda e direita |
+| ExportTest | 9 | BVH ida e volta, Euler contínuo, GLB, FBX, CSV, JSON, persistência, malha |
+| EditorTimelineTest + SubClipTest | 9 | rotação com propagação, IK, suavizar, remover tremores, corrigir anomalias, interpolar, reverter, desfazer/refazer, timeline, poses-chave, sub-clipe |
+| LongVideoPerformanceTest | 1 | vídeo de 10 min (18 000 quadros) |
+
+## 3. Precisão da reconstrução 3D (dados sintéticos com resposta exata)
+
+Esqueleto conhecido andando com passos plantados (IK), câmera a 1,60 m com 15° de inclinação, FOV 69°,
+landmarks projetados no formato MediaPipe.
+
+| Cenário | Erro médio por articulação (relativo ao quadril) | Erro absoluto | Inclinação estimada | Altura da câmera |
+|---|---|---|---|---|
+| landmarks exatos | **1,5 cm** | 4,4 cm | 15,9° (real 15°) | 1,67 m (real 1,60) |
+| ruído 1,5 cm 3D + 2 px | **1,6 cm** | 3,8 cm | 15,8° | 1,66 m |
+| caminho em linha reta (chão não observável) | — | — | 15,0° pela postura | — |
+
+Ângulo do joelho ao longo do ciclo de marcha: RMSE **3,9°** com ruído (1,5° sem suavização e sem ruído).
+Comprimentos de osso recuperados com erro < 2 cm e constantes ao longo do clipe.
+
+## 4. Vídeos reais (pipeline completo)
+
+| Vídeo | Inclinação da câmera | Deslizamento dos pés (antes → depois do foot locking) | p99 velocidade angular |
+|---|---|---|---|
+| people-detection (câmera alta) | 10,5° (ajuste do chão) | 0,67 → < 0,02 m/s | 9,2 rad/s |
+| face-demographics (vindo à câmera) | 10,5° | 0,31 → < 0,02 m/s | < 20 rad/s |
+| openpose (rua, abraço) | 6,7° (postura) | 0,46 → 0,003 m/s | 17,3 rad/s (após correção de trocas E/D e picos) |
+| pose do guerreiro | — | — | 6,4 rad/s |
+
+Pose do guerreiro reconstruída: joelhos 100° (frente) e 155° (trás), cotovelos 168°/154°, braços
+horizontais (componente vertical 0,00–0,01) e opostos.
+
+Mãos (fotos reais, ambas as mãos): punho ≈ 220–260° de flexão total nos 4 dedos; "vitória" indicador e
+médio ≈ 50°, anelar e mínimo ≈ 180°; "apontando" indicador ≈ 49°, demais ≈ 230°; "joinha" polegar 43°,
+demais > 200°.
+
+Problemas encontrados e corrigidos durante os testes: inclinação não estimada em trajetória reta
+(adicionada estimativa pela postura); Hampel fraco em tendências (versão com detrending); suavização de
+rotação atenuando o joelho (filtro adaptativo); contatos não detectados em vídeos de 12 fps com
+câmera alta (chão local); trocas E/D do modelo em pessoas de costas; picos de torção (limite
+anatômico + reparo de picos); dedos "estalando" com detecções esporádicas.
+
+## 5. Exportação — validação externa
+
+```
+glTF-Validator: people-detection.glb errors=0 warnings=0 | animations=1 skins=true vertices=5824 triangles=9408
+glTF-Validator: warrior.glb          errors=0 warnings=0 | animations=1 skins=true
+glTF-Validator: GLB exportado NO APARELHO (emulador) errors=0 warnings=0
+
+Blender 5.3 (importadores oficiais) — posição de cada osso comparada ao JSON de referência:
+[OK] warrior.bvh  52 ossos, quadros 1–60   erro médio 0,000 cm, máx 0,001 cm
+[OK] warrior.glb  52 ossos, malha com skin, quadros 0–59  erro 0,000 / 0,001 cm
+[OK] warrior.fbx  52 ossos, quadros 1–60   erro 0,000 / 0,001 cm
+[OK] people-detection.bvh 52 ossos, 538 quadros @12 fps  máx 0,017 cm
+[OK] people-detection.glb / .fbx          máx 0,001 cm
+```
+BVH relido pelo parser próprio: erro máximo 0,17 mm. Unity/Unreal não puderam ser executados neste
+ambiente; GLB e BVH seguem especificações abertas validadas acima; o FBX foi validado no Blender.
+
+## 6. Android — testes instrumentados (`connectedDebugAndroidTest`) → **8 testes, 0 falhas**
+
+| Teste | Resultado no aparelho |
+|---|---|
+| EndToEnd.videoToAnimationToExports | vídeo → MediaCodec → Pose (lite) + 2 mãos → captura → reconstrução 3D → projeto salvo → 5 formatos exportados. 6/6 corpos, 12/12 mãos, envergadura 1,32 m. (1265 s na CPU emulada) |
+| VideoPipeline.importsAndDecodesAllContainers | **MP4, MOV, MKV e WebM (VP9)** importados e decodificados por MediaCodec (10 quadros cada, sem fallback) |
+| VideoPipeline.rotatedVideoIsDecodedUpright | vídeo com rotação 90° → quadros em retrato |
+| VideoPipeline.trimRangeIsRespected | trecho 0,4–0,7 s respeitado |
+| Vision.detectsBodyAndBothHands | 3/3 corpos, 6/6 mãos; largura dos ombros métrica plausível; GPU indisponível no emulador → fallback CPU automático confirmado |
+| Vision.modelsArePackaged | 4 modelos + licenças dentro do APK |
+| Ui.homeSettingsLicensesNavigation | Início → Novo projeto (folha) → Configurações → Licenças |
+
+Observação: a primeira execução do teste de UI falhou por *timeout* de foco do sistema (o app demorava
+~13 s para abrir na CPU emulada). A biblioteca de ícones de 40 MB foi substituída pelos 11 ícones usados
+e o teste foi corrigido (rolagem até o botão e "voltar" real); a reexecução passou.
+
+## 7. Testes manuais no emulador (fluxos principais)
+
+- Abrir vídeo via "Abrir com" (file:// e content:// da MediaStore), tela de configuração com prévia,
+  metadados, trecho, fps, qualidade — OK.
+- Processamento com progresso, estado de detecção, aceleração (GPU→CPU), cancelamento — OK.
+- Área de animação: esqueleto, **modelo humano com skinning na GPU**, chão, trajetória, contatos, câmera;
+  vistas; reprodução (avança e repete); quadro a quadro; **comparação com o vídeo original com landmarks
+  2D sincronizados**; seleção de articulação por toque; **IK** (mão +20 cm) com keyframe na timeline;
+  desfazer; exportar GLB → compartilhar (folha do sistema) e **Salvar em… (Downloads, 385 KB)**; aba
+  Análise — OK.
+- Erros encontrados e corrigidos: texto escuro sem `Surface`; ícones da barra de status; `SurfaceView`
+  ocultando a barra superior (trocado por `TextureView` + EGL próprio); imagem esticada ao
+  redimensionar; câmera "seguir" atrasada; seleção pegando falanges; estado de animação obsoleto após
+  reprocessar.
+- **Build de lançamento (R8)** instalada no emulador, importação por content URI e análise com
+  MediaPipe: ver §8.
+
+## 8. Build de lançamento
+
+`app-release.apk` — 68 MB, assinada (v2/v3) com a chave do projeto, minSdk 28, targetSdk 35, ABIs
+arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
+
+## 9. Desempenho e memória
+
+- 10 min de vídeo (18 000 quadros @30 fps): leitura da captura 0,19 s, reconstrução 3,0 s, BVH 1,5 s
+  (21 MB) no JVM; pico de heap ≈ 210 MB (o app usa `largeHeap` e limita o número de quadros pela classe
+  do aparelho: 54 000 / 27 000 / 12 000).
+- A decodificação mantém um único quadro em memória e a captura é gravada em streaming no disco.
+- Velocidade de IA no emulador sem aceleração: ~30 s/quadro (pose lite) — não representativa. Num
+  Galaxy S24 FE (Exynos 2400e, GPU Xclipse 940) espera-se dezenas de quadros/s com GPU; **não foi
+  possível medir em aparelho físico neste ambiente**.
+
+## 10. Não testado / limitações conhecidas
+
+- Nenhum aparelho físico estava disponível: desempenho real, GPU delegate real e gravação pela câmera
+  (intent `VIDEO_CAPTURE` — o emulador não tem app de câmera) não foram exercitados.
+- FBX não testado no SDK da Autodesk (Unity/Unreal).
+- A precisão absoluta em vídeos reais depende do FOV assumido e da distorção da lente (ex.: o vídeo
+  grande-angular `people-detection` produz leve inclinação do corpo).

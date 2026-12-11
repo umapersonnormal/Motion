@@ -9,3 +9,7 @@
 -dontwarn com.google.errorprone.annotations.**
 # Core engine (pure Kotlin) - keep names readable in crash reports.
 -keepnames class com.kinetrace.core.** { *; }
+# Flogger (used by MediaPipe) finds its caller by walking the stack and matching class names:
+# obfuscating it breaks MediaPipe graph initialisation ("no caller found on the stack").
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**
