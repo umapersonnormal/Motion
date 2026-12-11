@@ -24,15 +24,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Loop
-import androidx.compose.material.icons.filled.Pause
+import com.kinetrace.mocap.ui.icons.Redo
+import com.kinetrace.mocap.ui.icons.Undo
+import com.kinetrace.mocap.ui.icons.Loop
+import com.kinetrace.mocap.ui.icons.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
+import com.kinetrace.mocap.ui.icons.SkipNext
+import com.kinetrace.mocap.ui.icons.SkipPrevious
+import com.kinetrace.mocap.ui.icons.FastForward
+import com.kinetrace.mocap.ui.icons.FastRewind
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.core.content.FileProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kinetrace.core.export.ExportFormat
 import com.kinetrace.core.math.Vec3
 import com.kinetrace.core.skeleton.HumanSkeleton
@@ -79,7 +78,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun AnimationScreen(app: AppViewModel, projectId: String) {
     val ctx = LocalContext.current
-    val vm: AnimationViewModel = viewModel(key = "anim-$projectId") { AnimationViewModel(ctx.applicationContext as KineTraceApp, projectId) }
+    val vm: AnimationViewModel = remember(projectId) { app.animation(projectId) }
     val loaded by vm.loaded.collectAsState()
     val error by vm.error.collectAsState()
     val toast by vm.toast.collectAsState()
@@ -218,7 +217,7 @@ private fun Transport(vm: AnimationViewModel, frame: Int, playing: Boolean) {
         }
         IconButton(onClick = { vm.toggleLoop() }) { Icon(Icons.Default.Loop, "Repetir", tint = if (loop) Kt.Teal else Kt.TextDim) }
         Spacer(Modifier.weight(1f))
-        Text("${frame + 1}/${clip.frameCount}\n${formatTime(clip.timeOf(frame))}", style = MaterialTheme.typography.labelSmall, color = Kt.TextDim,
+        Text("${frame + 1}/${clip.frameCount}\n${formatTime(clip.timeOf(frame))}", style = MaterialTheme.typography.labelSmall, color = Kt.TextDim, softWrap = false,
             modifier = Modifier.testTag("frame_label"))
         Spacer(Modifier.width(6.dp))
     }

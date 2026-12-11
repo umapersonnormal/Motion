@@ -76,6 +76,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun rename(id: String, name: String) { kt.projects.get(id)?.let { kt.projects.save(it.copy(name = name)) } }
 
     fun startAnalysis(id: String, analyzeVideo: Boolean = true) {
+        // stop the workspace first so a pending autosave cannot overwrite the new reconstruction
+        if (anim?.projectId == id) { anim?.dispose(); anim = null }
         ProcessingService.start(kt, id, analyzeVideo)
         if (_stack.value.lastOrNull() is Screen.Setup || _stack.value.lastOrNull() is Screen.Animation) replace(Screen.Processing(id))
         else navigate(Screen.Processing(id))
@@ -94,5 +96,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(id: String) = viewModelScope.launch(Dispatchers.IO) { kt.projects.delete(id) }
 
     fun modelFor(q: QualityMode) = device.poseModel(q)
+
+    private var anim: AnimationViewModel? = null
+
+    /** Workspace state for [id]; rebuilt when the project was re-processed (its timestamp changed). */
+    fun animation(id: String): AnimationViewModel {
+        val stamp = kt.projects.get(id)?.updatedAt ?: 0L
+        anim?.let { if (it.projectId == id && it.stamp == stamp) return it; it.dispose() }
+        return AnimationViewModel(kt, id, stamp).also { anim = it }
+    }
+
+    override fun onCleared() {
+        anim?.dispose()
+        super.onCleared()
+    }
 
 }

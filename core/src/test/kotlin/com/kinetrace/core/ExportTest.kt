@@ -31,8 +31,11 @@ class ExportTest {
         @BeforeClass @JvmStatic fun setup() {
             clip = Pose3DReconstructor().reconstruct(Fixtures.capture("people-detection.ktcap"))
             for (f in ExportFormat.entries) File(outDir, "people-detection.${f.extension}").outputStream().use { ExportEngine.export(clip, f, it) }
+            ClipIO.write(clip, File(outDir, "people-detection.ktclip"))
             val warrior = Pose3DReconstructor().reconstruct(Fixtures.capture("warrior.ktcap"))
             for (f in ExportFormat.entries) File(outDir, "warrior.${f.extension}").outputStream().use { ExportEngine.export(warrior, f, it) }
+            ClipIO.write(warrior, File(outDir, "warrior.ktclip"))
+            ClipIO.write(Pose3DReconstructor().reconstruct(Fixtures.capture("face-demographics-walking.ktcap")), File(outDir, "face-demographics-walking.ktclip"))
         }
     }
 

@@ -1,6 +1,5 @@
 package com.kinetrace.mocap.ui
 
-import android.opengl.GLSurfaceView
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -16,29 +15,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kinetrace.mocap.render.GlTextureView
 import com.kinetrace.mocap.render.SkeletonRenderer
 
 /**
- * 3D viewport: GLSurfaceView (OpenGL ES 3.0) + touch navigation.
+ * 3D viewport: OpenGL ES 3.0 on a TextureView + touch navigation.
  * One finger orbits, two fingers pinch-zoom and pan, a tap picks the nearest joint.
  */
 @Composable
 fun Viewport3D(renderer: SkeletonRenderer, onReady: (requestRender: () -> Unit) -> Unit, onTap: (joint: Int) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val view = remember {
-        GLSurfaceView(context).apply {
-            setEGLContextClientVersion(3)
-            setEGLConfigChooser(8, 8, 8, 8, 24, 0)
-            preserveEGLContextOnPause = true
-            setRenderer(renderer)
-            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-        }
-    }
+    val view = remember { GlTextureView(context, renderer) }
     DisposableEffect(view) {
-        view.onResume()
         onReady { view.requestRender() }
-        onDispose { view.onPause() }
+        onDispose { }
     }
     Box(modifier.testTag("viewport")) {
         AndroidView(factory = { view }, modifier = Modifier.matchParentSize())

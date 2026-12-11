@@ -1,9 +1,6 @@
 package com.kinetrace.mocap.ui
 
-import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.kinetrace.core.analysis.HandAnalysis
 import com.kinetrace.core.capture.CaptureFrame
 import com.kinetrace.core.editor.Effector
@@ -22,7 +19,10 @@ import com.kinetrace.mocap.render.RenderFrame
 import com.kinetrace.mocap.render.RenderScene
 import com.kinetrace.mocap.render.SkeletonRenderer
 import com.kinetrace.mocap.render.ViewOptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +33,12 @@ import java.io.File
 
 data class ExportResult(val file: File, val format: ExportFormat, val bytes: Long)
 
-class AnimationViewModel(app: Application, val projectId: String) : AndroidViewModel(app) {
-    private val kt = app as KineTraceApp
+/**
+ * State of the animation workspace for one project. Owned by [AppViewModel] (survives rotation) and
+ * recreated when the project is re-processed.
+ */
+class AnimationViewModel(private val kt: KineTraceApp, val projectId: String, val stamp: Long) {
+    private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val project = kt.projects.get(projectId)
 
     val camera = OrbitCamera()
@@ -265,9 +269,10 @@ class AnimationViewModel(app: Application, val projectId: String) : AndroidViewM
         }
     }
 
-    override fun onCleared() {
-        // persist pending edits synchronously-ish
-        clip?.let { c -> runCatching { synchronized(c) { kt.projects.saveClip(projectId, c) } } }
-        super.onCleared()
+    /** Persists pending edits and stops background work. */
+    fun dispose() {
+        saveJob?.cancel()
+        if ((_version.value) > 0) clip?.let { c -> runCatching { synchronized(c) { kt.projects.saveClip(projectId, c) } } }
+        viewModelScope.cancel()
     }
 }

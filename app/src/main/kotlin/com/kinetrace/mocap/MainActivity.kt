@@ -12,7 +12,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,7 +95,8 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(msg) { msg?.let { snack.showSnackbar(it); vm.clearMessage() } }
         BackHandler(enabled = stack.size > 1) { vm.back() }
         Surface(Modifier.fillMaxSize(), color = Kt.Bg, contentColor = Kt.Text) { Box(Modifier.fillMaxSize()) {
-            AnimatedContent(targetState = stack.last(), label = "nav") { screen ->
+            // No animated transition: the 3D viewport is a SurfaceView, whose surface must not be scaled/moved.
+            stack.last().let { screen ->
                 when (screen) {
                     Screen.Home -> HomeScreen(vm, onGallery = ::openGallery, onFiles = ::openFiles, onCamera = ::openCamera)
                     is Screen.Setup -> SetupScreen(vm, screen.projectId)

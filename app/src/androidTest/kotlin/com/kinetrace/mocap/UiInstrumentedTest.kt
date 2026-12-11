@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -22,11 +23,11 @@ class UiInstrumentedTest {
         rule.onNodeWithText("Projetos recentes").assertIsDisplayed()
         rule.onNodeWithTag("new_project").performClick()
         rule.onNodeWithText("Origem do vídeo").assertIsDisplayed()
-        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        androidx.test.espresso.Espresso.pressBack() // dismisses the bottom sheet
         rule.waitForIdle()
         rule.onNodeWithTag("settings").performClick()
         rule.onNodeWithText("Aparelho detectado").assertIsDisplayed()
-        rule.onNodeWithText("Licenças e créditos").performClick()
+        rule.onNodeWithText("Licenças e créditos").performScrollTo().performClick()
         rule.onNodeWithTag("licenses_text").assertIsDisplayed()
         rule.onNodeWithText("MediaPipe Pose Landmarker", substring = true).assertIsDisplayed()
     }

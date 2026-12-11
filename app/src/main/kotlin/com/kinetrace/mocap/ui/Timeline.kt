@@ -57,6 +57,7 @@ fun Timeline(
             .pointerInput(n) { detectHorizontalDragGestures { change, _ -> onSeek(xToFrame(change.position.x, size.width.toFloat())) } }
     ) {
         val w = size.width; val h = size.height
+        val u = h / 96f // layout unit: positions below are in dp of a 96 dp tall timeline
         drawRect(Kt.Surface)
         fun fx(f: Int) = if (n <= 1) 0f else f.toFloat() / (n - 1) * w
         // ruler
@@ -65,17 +66,17 @@ fun Timeline(
         var t = 0.0
         while (t <= seconds) {
             val x = (t / seconds.coerceAtLeast(1e-6) * w).toFloat()
-            drawLine(Kt.Line, Offset(x, 0f), Offset(x, 10f), 1f)
+            drawLine(Kt.Line, Offset(x, 0f), Offset(x, 6f * u), 1f)
             drawText(measurer, formatTime(t).substringBefore('.'), Offset(x + 2, 0f), TextStyle(color = Kt.TextDim, fontSize = 9.sp))
             t += stepSec
         }
         // locomotion
-        val yLoco = 16f; val hLoco = 10f
+        val yLoco = 14f * u; val hLoco = 10f * u
         clip.locomotion?.segments?.forEach { s ->
             drawRect(locomotionColor(s.state).copy(alpha = 0.75f), Offset(fx(s.start), yLoco), Size((fx(s.end) - fx(s.start)).coerceAtLeast(1f), hLoco))
         }
         // confidence heat strip
-        val yConf = 30f; val hConf = 14f
+        val yConf = 28f * u; val hConf = 14f * u
         val cols = w.toInt().coerceAtLeast(1)
         for (cx in 0 until cols) {
             val f0 = (cx.toLong() * n / cols).toInt(); val f1 = (((cx + 1).toLong() * n / cols).toInt()).coerceAtLeast(f0 + 1).coerceAtMost(n)
@@ -86,24 +87,24 @@ fun Timeline(
         }
         // contacts
         for (s in 0 until 2) {
-            val y = 48f + s * 9f
+            val y = 46f * u + s * 9f * u
             val col = if (s == 0) Kt.Teal else Kt.Amber
             var f = 0
             while (f < n) {
                 if (contacts[s][f]) {
                     val st = f
                     while (f + 1 < n && contacts[s][f + 1]) f++
-                    drawRect(col, Offset(fx(st), y), Size((fx(f) - fx(st)).coerceAtLeast(1.5f), 6f))
+                    drawRect(col, Offset(fx(st), y), Size((fx(f) - fx(st)).coerceAtLeast(1.5f), 6f * u))
                 }
                 f++
             }
         }
         // key poses + manual keys
-        val yKeys = 70f
-        keyPoses.forEach { k -> drawLine(Kt.TextDim.copy(alpha = 0.6f), Offset(fx(k), yKeys), Offset(fx(k), yKeys + 8f), 1.5f) }
+        val yKeys = 66f * u
+        keyPoses.forEach { k -> drawLine(Kt.TextDim.copy(alpha = 0.6f), Offset(fx(k), yKeys), Offset(fx(k), yKeys + 8f * u), 1.5f) }
         editKeys.forEach { k ->
-            val x = fx(k.frame); val y = yKeys + 16f
-            val p = Path().apply { moveTo(x, y - 6f); lineTo(x + 5f, y); lineTo(x, y + 6f); lineTo(x - 5f, y); close() }
+            val x = fx(k.frame); val y = yKeys + 18f * u
+            val p = Path().apply { moveTo(x, y - 6f * u); lineTo(x + 5f * u, y); lineTo(x, y + 6f * u); lineTo(x - 5f * u, y); close() }
             drawPath(p, if (k.joint == selectedJoint) Kt.Amber else Color(0xFFFFE08A))
         }
         // range

@@ -124,9 +124,10 @@ class SkeletonRenderer(val camera: OrbitCamera) : GLSurfaceView.Renderer {
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         val s = scene; val f = frame; val o = options
         if (f != null && camera.follow) {
-            val hx = f.positions[0]; val hz = f.positions[2]
-            camera.targetX += (hx - camera.targetX) * 0.2f
-            camera.targetZ += (hz - camera.targetZ) * 0.2f
+            // The root trajectory is already smoothed: track the hips exactly (rendering is on demand).
+            camera.targetX = f.positions[0]
+            camera.targetZ = f.positions[2]
+            camera.targetY = (f.positions[1] * 0.95f).coerceIn(0.3f, 1.6f)
         }
         camera.viewProj(width.toFloat() / height, viewProj)
         lastViewProj = viewProj.copyOf()
@@ -199,11 +200,11 @@ class SkeletonRenderer(val camera: OrbitCamera) : GLSurfaceView.Renderer {
             drawInstances(bone, eye)
         }
         // ---- joints
-        if (o.showJoints || f.selectedJoint >= 0) {
+        if ((o.showJoints && !o.showMannequin) || f.selectedJoint >= 0) {
             beginInstances()
             for (j in 0 until s.jointCount) {
                 val sel = j == f.selectedJoint
-                if (!o.showJoints && !sel) continue
+                if ((!o.showJoints || o.showMannequin) && !sel) continue
                 val finger = HumanSkeleton.joints[j].part == com.kinetrace.core.skeleton.BodyPart.FINGER
                 val r = when { sel -> 0.035f; finger -> 0.007f; else -> 0.022f }
                 val m = FloatArray(16)
@@ -353,7 +354,9 @@ class SkeletonRenderer(val camera: OrbitCamera) : GLSurfaceView.Renderer {
             if (out[3] <= 0f) continue
             val sx = (out[0] / out[3] * 0.5f + 0.5f) * viewW
             val sy = (1f - (out[1] / out[3] * 0.5f + 0.5f)) * viewH
-            val d = kotlin.math.hypot(sx - x, sy - y)
+            // fingers are tiny and clustered: prefer body joints unless a finger is clearly closer
+            val finger = HumanSkeleton.joints[j].part == com.kinetrace.core.skeleton.BodyPart.FINGER
+            val d = kotlin.math.hypot(sx - x, sy - y) * (if (finger) 3f else 1f)
             if (d < bestD) { bestD = d; best = j }
         }
         return best
