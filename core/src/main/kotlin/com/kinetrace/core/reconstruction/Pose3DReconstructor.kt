@@ -85,8 +85,15 @@ class Pose3DReconstructor(private val params: ReconstructionParams = Reconstruct
             FloorEstimator.fromPosture(axes, candidates)?.let { floor = it }
         }
         val align = floor.alignment
-        val world = Array(n) { f -> Array(PoseLm.COUNT) { j -> align.rotate(tracks.body[f][j]) - Vec3(0.0, floor.floorHeight, 0.0) } }
-        val hands = Array(2) { s -> Array(n) { f -> tracks.hands[s][f]?.let { lm -> Array(lm.size) { align.rotate(lm[it]) } } } }
+        // Align in place (no second copy of the landmark arrays: matters for long videos on phones).
+        val floorOffset = Vec3(0.0, floor.floorHeight, 0.0)
+        for (f in 0 until n) {
+            val b = tracks.body[f]
+            for (j in b.indices) b[j] = align.rotate(b[j]) - floorOffset
+            for (s in 0 until 2) tracks.hands[s][f]?.let { lm -> for (k in lm.indices) lm[k] = align.rotate(lm[k]) }
+        }
+        val world = tracks.body
+        val hands = tracks.hands
 
         // ---- skeleton fit ------------------------------------------------------------------------
         progress.update("Medindo proporções do corpo", 0.35)
@@ -102,14 +109,13 @@ class Pose3DReconstructor(private val params: ReconstructionParams = Reconstruct
         val solver = JointSolver(skeleton, fps)
         val globals = Array(J) { Quat.IDENTITY }
         val pos = Array(J) { Vec3.ZERO }
-        val locals = Array(J) { Array(n) { Quat.IDENTITY } }
         val roots = Array(n) { Vec3.ZERO }
         for (f in 0 until n) {
             solver.solve(world[f], arrayOf(hands[0][f], hands[1][f]), f, fps, globals, pos)
             roots[f] = pos[HumanSkeleton.HIPS]
             for (j in 0 until J) {
                 val p = skeleton.parent(j)
-                locals[j][f] = if (p < 0) globals[j] else globals[p].conjugate() * globals[j]
+                clip.setRotation(f, j, if (p < 0) globals[j] else globals[p].conjugate() * globals[j])
             }
             writeConfidence(clip, f, tracks)
             if (f % 200 == 0) progress.update("Calculando rotações das articulações", 0.45 + 0.25 * f / n)
@@ -118,16 +124,17 @@ class Pose3DReconstructor(private val params: ReconstructionParams = Reconstruct
         var spikes = 0
         val spikeRun = maxOf(1, (0.25 * fps).toInt())
         for (j in 0 until J) {
-            QuatFilters.enforceContinuity(locals[j])
-            val repaired = QuatFilters.repairSpikes(locals[j], fps, spikeRun)
+            val local = Array(n) { clip.rotation(it, j) } // one joint track at a time keeps memory low
+            QuatFilters.enforceContinuity(local)
+            val repaired = QuatFilters.repairSpikes(local, fps, spikeRun)
             for (f in 0 until n) if (repaired[f]) { spikes++; clip.setConfidence(f, j, minOf(clip.confidence(f, j), 0.4f)) }
             // Low-confidence (inferred) joints may not move faster than a human plausibly can.
             val lowConf = BooleanArray(n) { f -> clip.confidence(f, j) < 0.5f || (f > 0 && clip.confidence(f - 1, j) < 0.5f) }
-            QuatFilters.limitRate(locals[j], fps, MAX_INFERRED_SPEED, lowConf)
+            QuatFilters.limitRate(local, fps, MAX_INFERRED_SPEED, lowConf)
             val track = if (params.rotationSmoothing > 0.01) {
                 val fingers = skeleton.joints[j].part == BodyPart.FINGER
-                QuatFilters.oneEuro(locals[j], fps, (if (fingers) 5.0 else 4.0) / params.rotationSmoothing, 4.0 / params.rotationSmoothing)
-            } else locals[j]
+                QuatFilters.oneEuro(local, fps, (if (fingers) 5.0 else 4.0) / params.rotationSmoothing, 4.0 / params.rotationSmoothing)
+            } else local
             for (f in 0 until n) clip.setRotation(f, j, track[f])
         }
         // Cross-fade finger/hand rotations where hand tracking starts or stops, so fingers never pop.
