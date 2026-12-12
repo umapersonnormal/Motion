@@ -1,4 +1,4 @@
-# Relatório de testes — KineTrace Mocap 1.0.3
+# Relatório de testes — KineTrace Mocap 1.0.4
 
 Data: 2026-12-11. Todos os resultados abaixo foram obtidos executando de fato os testes
 (nenhum resultado é estimado). Ambientes:
@@ -89,6 +89,45 @@ Blender 5.3 (importadores oficiais) — posição de cada osso comparada ao JSON
 [OK] people-detection.bvh 52 ossos, 538 quadros @12 fps  máx 0,017 cm
 [OK] people-detection.glb / .fbx          máx 0,001 cm
 ```
+### 1.0.4 — cabeça inclinada para o lado; exportação VMD
+
+**Cabeça.** Relato do usuário: a cabeça ficava sempre inclinada para um lado. Medido nas duas capturas dele:
+- a cabeça ficava inclinada 19,0° e 19,8° (mediana) em relação ao peito, enquanto peito e quadril ficavam
+  nivelados;
+- girar e acenar com a cabeça estava normal.
+
+Causa: a inclinação lateral vinha só da linha entre as orelhas. Uma orelha escondida (cabelo, ângulo) é
+estimada mais baixa. Uma orelha 5 cm abaixo produz exatamente 18,4°, o que confere com as capturas.
+
+Correção (`JointSolver.headFrame`):
+- O eixo vertical da cabeça vai da boca aos olhos, sempre visíveis num vídeo de frente.
+- Orelhas, olhos e boca juntos só definem para onde o rosto gira.
+
+Testes (`NeckHeadTest.hiddenEarDoesNotTiltTheHead`):
+- Orelha escondida: a inclinação passa de 18,4° para 0,0°.
+- Os casos anteriores continuam passando: flexão de 45° com 0,0° de erro, rosto 8 cm à frente com o
+  pescoço a 0,0°.
+
+**Exportação VMD** (`VmdExporter`, sem Blender) para o MikuMikuDance e modelos MMD:
+- Nomes de ossos padrão em Shift-JIS.
+- Pose de repouso de referência em pose A.
+- 30 qps por tempo, qualquer que seja a taxa do clipe.
+- Começa no centro do palco.
+- `上半身` com a rotação inteira do peito, para modelos com e sem `上半身2`.
+- IK das pernas desligado no quadro 0, com os ossos de IK sobre os pés.
+
+Validação (`mmd/core VmdExportTest`): capturas de vídeos reais reproduzidas no motor MMD do projeto.
+
+| Modelo | Diferença em relação à captura |
+|---|---|
+| PMX com a pose de repouso padrão | 0,0° em braços, antebraços, coxas, canelas, pés, indicador e pescoço, nos 3 vídeos |
+| PMD antigo com outra pose de repouso | só a diferença constante de repouso (braço 8,5°, antebraço 3,1°, pernas 2–4°) |
+
+Outras verificações:
+- O MMD Tools (Blender) lê o mesmo arquivo e obtém a mesma pose (diferença máxima de 0,00001 unidade).
+- Um clipe de 60 qps gera o mesmo VMD que o de 30 qps (diferença de 0,0002).
+- No Android, o teste de ponta a ponta exporta o VMD com os nomes em Shift-JIS.
+
 ### 1.0.3 — cabeça e pescoço projetados para frente
 
 Relato do usuário: em todos os vídeos, a cabeça e o pescoço ficavam muito à frente. Medido no BVH

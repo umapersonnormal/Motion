@@ -2,7 +2,8 @@
 
 KineTrace transforma um vídeo comum (galeria, arquivo ou câmera do celular) em uma **animação de
 esqueleto 3D** com 52 ossos — corpo, coluna, cabeça, mãos com todas as falanges, pernas e pés — e exporta
-para **BVH, FBX, GLB/glTF, CSV e JSON**, prontos para Blender, Unity, Unreal Engine e Godot.
+para **BVH, FBX, GLB/glTF, CSV, JSON e VMD**, prontos para Blender, Unity, Unreal Engine, Godot e
+MikuMikuDance.
 
 Tudo roda **no aparelho** (MediaPipe/TensorFlow Lite com GPU quando disponível, CPU/XNNPACK como
 alternativa). O app não tem permissão de Internet.
@@ -27,7 +28,7 @@ alternativa). O app não tem permissão de Internet.
 | Comparação | Vídeo original sincronizado com os landmarks 2D sobrepostos, lado a lado com a reconstrução |
 | Timeline | Régua, faixa de locomoção, mapa de confiança por quadro (ou da articulação selecionada), contatos E/D, poses-chave automáticas, keyframes de edição, trecho selecionado |
 | Edição | Rotação por articulação com propagação suave, mover mão/pé por **IK**, mover quadril, suavizar, remover tremores, corrigir anomalias, interpolar trecho, reverter para a IA, editar contatos, retravar pés, desfazer/refazer, salvamento automático |
-| Exportação | BVH (cm ou m), FBX 7.4 binário, GLB (esqueleto + skin + manequim + animação), CSV (posições por articulação), JSON (tudo, incl. confiança e metadados); clipe inteiro ou trecho; compartilhar ou "Salvar em…" |
+| Exportação | BVH (cm ou m), FBX 7.4 binário, GLB (esqueleto + skin + manequim + animação), CSV (posições por articulação), JSON (tudo, incl. confiança e metadados), **VMD** para MikuMikuDance e modelos MMD (nomes de ossos padrão, 30 qps, IK das pernas desligado); clipe inteiro ou trecho; compartilhar ou "Salvar em…" |
 | Desempenho | Detecção de RAM/núcleos/SoC → modelo e resolução automáticos; GPU com fallback CPU; decodificação em streaming (1 quadro em memória); captura gravada em disco durante a análise; serviço em primeiro plano + wake lock para vídeos longos |
 
 ---
@@ -55,7 +56,7 @@ Mapeamento dos 13 módulos pedidos:
 | 9. InverseKinematics | `core/.../ik/` (`TwoBoneIK`, `FootContactDetector`, `FootLocker`) |
 | 10. AnimationTimeline | `core/.../timeline/` + `app/.../ui/Timeline.kt` |
 | 11. MotionEditor | `core/.../editor/MotionEditor.kt` + `app/.../ui/AnimationScreen.kt` (aba Editar) |
-| 12. ExportEngine | `core/.../export/` (BVH, FBX, GLB, CSV, JSON, `MannequinMesh`) |
+| 12. ExportEngine | `core/.../export/` (BVH, FBX, GLB, CSV, JSON, VMD, `MannequinMesh`) |
 | 13. Renderer3D | `app/.../render/` (`SkeletonRenderer`, shaders GLES 3.0, `OrbitCamera`) |
 
 ### Pipeline
@@ -88,7 +89,7 @@ vídeo ─► MediaCodec (YUV→RGB, rotação, escala, amostragem de fps)
 
 ## Instalação rápida
 
-O APK pronto está em [`dist/KineTrace-Mocap-1.0.3.apk`](dist/KineTrace-Mocap-1.0.3.apk) (Android 9+,
+O APK pronto está em [`dist/KineTrace-Mocap-1.0.4.apk`](dist/KineTrace-Mocap-1.0.4.apk) (Android 9+,
 ARM 64/32 bits, 68 MB). Copie para o celular e abra (permita "instalar apps desconhecidos" para o
 gerenciador de arquivos). Ele foi assinado com uma chave gerada para este build; para publicar na Play
 Store, gere a sua própria chave (veja `keystore/README.md`) e recompile.

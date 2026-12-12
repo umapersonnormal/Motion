@@ -9,7 +9,8 @@ enum class ExportFormat(val extension: String, val mimeType: String, val label: 
     GLB("glb", "model/gltf-binary", "GLB / glTF 2.0 com animação"),
     FBX("fbx", "application/octet-stream", "FBX 7.4 binário (esqueleto + manequim + animação)"),
     CSV("csv", "text/csv", "CSV (coordenadas das articulações)"),
-    JSON("json", "application/json", "JSON (dados completos do esqueleto)")
+    JSON("json", "application/json", "JSON (dados completos do esqueleto)"),
+    VMD("vmd", "application/octet-stream", "VMD (MikuMikuDance / modelos MMD)")
 }
 
 /** Single entry point used by the app and tests to export a clip in any supported format. */
@@ -24,6 +25,7 @@ object ExportEngine {
             ExportFormat.FBX -> FbxExporter.write(clip, out, includeMesh = glbIncludeMesh)
             ExportFormat.CSV -> OutputStreamWriter(out, Charsets.UTF_8).let { CsvExporter.write(clip, it); it.flush() }
             ExportFormat.JSON -> OutputStreamWriter(out, Charsets.UTF_8).let { JsonExporter.write(clip, it); it.flush() }
+            ExportFormat.VMD -> VmdExporter.write(clip, out)
         }
     }
 }

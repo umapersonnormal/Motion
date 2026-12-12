@@ -384,8 +384,15 @@ private fun ExportPanel(vm: AnimationViewModel) {
             }, modifier = Modifier.testTag("export_save")) { Text("Salvar em…") }
         }
         last?.let { Text("Último arquivo: ${it.file.name} (${formatBytes(it.bytes)})", color = Kt.Green, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("export_result")) }
-        Text("BVH/FBX/GLB preservam hierarquia, rotações e duração; compatíveis com Blender, Unity, Unreal e Godot. Unidades e eixos: Y para cima, personagem de frente para +Z.",
-            color = Kt.TextDim, style = MaterialTheme.typography.bodySmall)
+        if (format == ExportFormat.VMD)
+            Text("VMD para MikuMikuDance e modelos MMD (PMX/PMD) com os nomes de ossos padrão (センター, 上半身, 左腕…). " +
+                "30 quadros por segundo, começando no centro do palco. O IK das pernas vem desligado, para as pernas seguirem a captura; " +
+                "os ossos de IK acompanham os pés, se você quiser religá-lo no MMD. Feito para modelos em pose A padrão: " +
+                "em modelos com outra pose de repouso, os braços podem ficar alguns graus diferentes. Sem expressões faciais.",
+                color = Kt.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("vmd_note"))
+        else
+            Text("BVH/FBX/GLB preservam hierarquia, rotações e duração; compatíveis com Blender, Unity, Unreal e Godot. Unidades e eixos: Y para cima, personagem de frente para +Z.",
+                color = Kt.TextDim, style = MaterialTheme.typography.bodySmall)
     }
 }
 

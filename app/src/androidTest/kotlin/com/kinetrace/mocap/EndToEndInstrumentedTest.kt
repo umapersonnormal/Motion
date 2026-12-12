@@ -53,6 +53,15 @@ class EndToEndInstrumentedTest {
             ExportEngine.export(clip, f, out)
             Log.i("KTTest", "export ${f.name}: ${out.size()} bytes")
             assertTrue(out.size() > 1000)
+            if (f == ExportFormat.VMD) {
+                // Japanese bone names must be written in Shift-JIS by Android's charset as well
+                val b = out.toByteArray()
+                assertEquals("Vocaloid Motion Data 0002", String(b, 0, 25, Charsets.US_ASCII))
+                val centre = "センター".toByteArray(java.nio.charset.Charset.forName("Shift_JIS"))
+                val found = (0..b.size - centre.size).any { i -> centre.indices.all { b[i + it] == centre[it] } }
+                Log.i("KTTest", "VMD names in Shift-JIS: $found")
+                assertTrue(found)
+            }
         }
         repo.delete(project.id)
     }

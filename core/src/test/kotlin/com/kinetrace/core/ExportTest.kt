@@ -144,6 +144,19 @@ class ExportTest {
         for (j in 0 until clip.jointCount) assertTrue(text.contains(clip.skeleton.name(j) + "\u0000\u0001Model"))
     }
 
+    @Test fun vmdIsWellFormed() {
+        val out = java.io.ByteArrayOutputStream()
+        val r = com.kinetrace.core.export.VmdExporter.write(clip, out)
+        val b = java.nio.ByteBuffer.wrap(out.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        assertEquals("Vocaloid Motion Data 0002", String(out.toByteArray(), 0, 25, Charsets.US_ASCII))
+        val keys = b.getInt(50)
+        assertEquals(r.boneKeys, keys)
+        // 30 fps whatever the clip rate; 48 rotated bones + centre + 4 leg IK bones per frame
+        assertEquals(((clip.frameCount - 1) / clip.fps * 30 + 1e-6).toInt() + 1, r.frames)
+        assertEquals(r.frames * (48 + 1 + 4), keys)
+        assertEquals(out.size(), r.bytes)
+    }
+
     @Test fun csvHasOneRowPerFrameAndAllJoints() {
         val out = ByteArrayOutputStream(); ExportEngine.export(clip, ExportFormat.CSV, out)
         val lines = String(out.toByteArray()).trim().lines()

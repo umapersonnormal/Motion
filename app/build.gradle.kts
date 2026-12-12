@@ -21,8 +21,8 @@ android {
         applicationId = "com.kinetrace.mocap"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Phones: 64-bit ARM (all current devices, e.g. Galaxy S24 FE) and 32-bit ARM (older/entry devices).
