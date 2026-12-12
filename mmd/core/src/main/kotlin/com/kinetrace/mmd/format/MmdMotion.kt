@@ -9,6 +9,21 @@ import java.nio.BufferUnderflowException
 /** Bezier control points normalised to 0..1: x1, y1, x2, y2. */
 class Bezier(val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
     val linear get() = x1 == y1 && x2 == y2
+
+    /** y for a given x in 0..1 (x(s) is monotonic for control points inside the unit square). */
+    fun eval(t: Float): Float {
+        if (linear || t <= 0f || t >= 1f) return t.coerceIn(0f, 1f)
+        var lo = 0f; var hi = 1f; var s = t
+        repeat(20) {
+            val u = 1f - s
+            val x = 3f * u * u * s * x1 + 3f * u * s * s * x2 + s * s * s
+            if (kotlin.math.abs(x - t) < 1e-5f) return@repeat
+            if (x < t) lo = s else hi = s
+            s = (lo + hi) * 0.5f
+        }
+        val u = 1f - s
+        return 3f * u * u * s * y1 + 3f * u * s * s * y2 + s * s * s
+    }
     companion object { val LINEAR = Bezier(20f / 127, 20f / 127, 107f / 127, 107f / 127) }
 }
 

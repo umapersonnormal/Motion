@@ -42,6 +42,16 @@ class LeReader(bytes: ByteArray) {
     fun count(): Int { val c = int(); if (c < 0 || c > 50_000_000) throw MmdFormatException("corrupt count $c"); return c }
 
     companion object {
+        /**
+         * The name as it reads back from a VMD field of [n] bytes: VMD stores bone/morph names
+         * truncated to 15 bytes, so long model names are matched in their truncated form.
+         */
+        fun vmdKey(name: String, n: Int): String {
+            val b = name.toByteArray(SJIS)
+            if (b.size <= n) return name
+            return LeReader(b.copyOf(n)).fixedString(n)
+        }
+
         val SJIS: Charset = try { Charset.forName("windows-31j") } catch (e: Exception) { Charset.forName("Shift_JIS") }
     }
 }
