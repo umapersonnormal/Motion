@@ -126,7 +126,8 @@ Validação (`mmd/core VmdExportTest`): capturas de vídeos reais reproduzidas n
 Outras verificações:
 - O MMD Tools (Blender) lê o mesmo arquivo e obtém a mesma pose (diferença máxima de 0,00001 unidade).
 - Um clipe de 60 qps gera o mesmo VMD que o de 30 qps (diferença de 0,0002).
-- No Android, o teste de ponta a ponta exporta o VMD com os nomes em Shift-JIS.
+- No Android (emulador API 30), o teste de ponta a ponta processa o vídeo warrior com MediaPipe e exporta os
+  6 formatos. O VMD sai com 153 KB e os nomes em Shift-JIS (`OK (1 test)`).
 
 ### 1.0.3 — cabeça e pescoço projetados para frente
 
@@ -207,9 +208,9 @@ e o teste foi corrigido (rolagem até o botão e "voltar" real); a reexecução 
 
 ## 8. Build de lançamento
 
-`dist/KineTrace-Mocap-1.0.3.apk` (versionCode 4) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
+`dist/KineTrace-Mocap-1.0.4.apk` (versionCode 5) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
 minSdk 28 (Android 9), targetSdk 35, ABIs arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
-SHA-256 `feaa88fc6114a80e9cc064cd78f86adbad8661c2fbbdd3ff51088437e5a2f40c` (mesma chave de assinatura das versões anteriores, instala por cima).
+SHA-256 `3432ba1295f80a7aa6d6982b142ed294e8a02abe12d113d27b632673de89f6c6` (mesma chave de assinatura das versões anteriores, instala por cima).
 
 Teste da build minificada (variante idêntica com a biblioteca x86_64 adicionada para o emulador):
 1. primeira execução **travou** ao criar o Pose Landmarker: `NoClassDefFoundError
