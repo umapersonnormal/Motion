@@ -54,4 +54,19 @@ class NeckHeadTest {
         println("face 8 cm ahead: neck tilt %.1f° (aiming at the ears: %.1f°), head position error %.1f cm".format(neckTilt, old, posErr * 100))
         assertTrue(neckTilt < 2.0); assertTrue(posErr < 0.01)
     }
+
+    @Test fun hiddenEarDoesNotTiltTheHead() {
+        val s = pose(0.0, 0.0)                      // upright
+        val (gp, gr) = s.gtClip.pose(0)
+        val lm = s.landmarks(0)
+        // one ear hidden by hair / the angle: the estimator places it 5 cm too low
+        lm[PoseLm.RIGHT_EAR] = lm[PoseLm.RIGHT_EAR] - Vec3(0.0, 0.05, 0.0)
+        val (_, r) = solve(s, lm)
+        val err = Math.toDegrees(Quat.angleBetween(r[H.HEAD], gr[H.HEAD]))
+        val u = gr[H.HEAD].conjugate().rotate(r[H.HEAD].rotate(Vec3.UNIT_Y))
+        val roll = Math.toDegrees(kotlin.math.atan2(-u.x, u.y))
+        val earRoll = Math.toDegrees(kotlin.math.atan2(0.05, 0.15))
+        println("hidden ear 5 cm low: head tilt %.1f° (ears alone would give %.1f°), orientation error %.1f°".format(roll, earRoll, err))
+        assertTrue(kotlin.math.abs(roll) < 1.0); assertTrue(err < 5.0)
+    }
 }
