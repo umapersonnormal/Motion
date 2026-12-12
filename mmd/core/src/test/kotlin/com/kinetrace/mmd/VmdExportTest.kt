@@ -116,7 +116,8 @@ class VmdExportTest {
     /** MMD Tools (Blender) loading the same exported file: oracle/vmd_export_warrior.tsv (Blender frame = VMD + 1). */
     @Test fun mmdToolsReadsTheSamePose() {
         val model = MmdLoader.loadModel(TestAssets.file("teto/Kasane Teto SV_TEX.pmx").readBytes())
-        val motion = VmdParser.parse(File("build/vmd_export_warrior.vmd").takeIf { it.isFile }?.readBytes() ?: export(clip("warrior.ktcap")))
+        // the exported file the oracle was produced from (tools/mmd/oracle_dump_pose.py), kept next to it
+        val motion = VmdParser.parse(TestAssets.file("oracle/vmd_export_warrior.vmd").readBytes())
         val bind = MotionBinding(model, motion); val rt = MmdRuntime(model)
         val ref = HashMap<String, HashMap<String, Vec3>>()
         TestAssets.file("oracle/vmd_export_warrior.tsv").forEachLine { l -> val p = l.split('\t'); ref.getOrPut(p[0]) { HashMap() }[p[1]] = Vec3(p[2].toDouble(), p[3].toDouble(), p[4].toDouble()) }
@@ -128,5 +129,29 @@ class VmdExportTest {
         }
         println("MMD Tools vs KineStage on the exported VMD: worst bone error %.5f MMD units ($wn)".format(worst))
         assertTrue(worst < 1e-3)
+    }
+
+    /** The head's rotation relative to the chest must survive the export (yaw / pitch / roll). */
+    @Test fun headOrientationTransfers() {
+        val model = MmdLoader.loadModel(TestAssets.file("teto/Kasane Teto SV_TEX.pmx").readBytes())
+        for (fx in listOf("warrior.ktcap", "people-detection.ktcap", "face-demographics-walking.ktcap")) {
+            val c = clip(fx)
+            val motion = VmdParser.parse(export(c)); val bind = MotionBinding(model, motion); val rt = MmdRuntime(model)
+            val rot = Array(c.jointCount) { Quat.IDENTITY }
+            var worst = 0.0
+            val kt = ArrayList<Double>()
+            for (f in 0..motion.maxFrame step 2) {
+                bind.apply(f.toFloat(), rt); rt.update()
+                val root = AnimationTimeline.sample(c, f / 30.0 * c.fps, rot)
+                val (_, g) = c.skeleton.forwardKinematics(root, rot)
+                val relKt = g[H.SPINE2].conjugate() * g[H.HEAD]
+                val relKtMmd = Quat(relKt.w, -relKt.x, -relKt.y, relKt.z)          // KineTrace -> MMD axes
+                val relMmd = rt.worldRot[model.boneByName.getValue("上半身2")].conjugate() * rt.worldRot[model.boneByName.getValue("頭")]
+                worst = maxOf(worst, Math.toDegrees(Quat.angleBetween(relKtMmd, relMmd)))
+                val fw = relKt.rotate(Vec3.UNIT_Z); kt.add(Math.toDegrees(kotlin.math.atan2(fw.x, fw.z)))
+            }
+            println("head transfer $fx: worst difference %.2f°, KineTrace head yaw vs chest median %.1f°".format(worst, kt.sorted()[kt.size / 2]))
+            assertTrue(worst < 0.5)
+        }
     }
 }

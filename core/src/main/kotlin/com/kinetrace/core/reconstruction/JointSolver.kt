@@ -79,13 +79,10 @@ class JointSolver(private val sk: Skeleton, fps: Double = 30.0) {
         fun faceUp(b: Array<Vec3>): Vec3 =
             Vec3.mid(b[PoseLm.LEFT_EYE], b[PoseLm.RIGHT_EYE]) - Vec3.mid(b[PoseLm.MOUTH_LEFT], b[PoseLm.MOUTH_RIGHT])
 
-        fun faceLateral(b: Array<Vec3>): Vec3 =
-            (b[PoseLm.LEFT_EAR] - b[PoseLm.RIGHT_EAR]).normalized(Vec3.ZERO) +
-                (b[PoseLm.LEFT_EYE_OUTER] - b[PoseLm.RIGHT_EYE_OUTER]).normalized(Vec3.ZERO) +
-                (b[PoseLm.MOUTH_LEFT] - b[PoseLm.MOUTH_RIGHT]).normalized(Vec3.ZERO)
+        fun faceForward(b: Array<Vec3>): Vec3 = b[PoseLm.NOSE] - Vec3.mid(b[PoseLm.LEFT_EAR], b[PoseLm.RIGHT_EAR])
 
         internal fun headFrame(b: Array<Vec3>, frame: (Int, Vec3, Vec3, Vec3, Vec3) -> Quat): Quat =
-            frame(KEY_HEAD, Vec3.UNIT_Y, Vec3.UNIT_X, faceUp(b), faceLateral(b))
+            frame(KEY_HEAD, Vec3.UNIT_Z, Vec3.UNIT_Y, faceForward(b), faceUp(b))
 
         const val MAX_TWIST_SPEED = 14.0 // rad/s
         private const val KEY_CHEST = -1
@@ -124,10 +121,14 @@ class JointSolver(private val sk: Skeleton, fps: Double = 30.0) {
         // monocular estimate, and it pushed the head far forward in some videos. As in the cervical spine,
         // the neck takes a fixed share of the head's rotation relative to the chest.
         //
-        // The head's own axes: "up" runs from the mouth to the eyes (both always visible in a frontal view),
-        // which fixes the head's sideways tilt and its nodding. Left-right combines ears, eyes and mouth and
-        // only decides where the face turns. An ear hidden by hair or by the angle used to be the sole source
-        // of the tilt and left the head leaning ~20° to one side.
+        // The head's own axes, each from the landmarks that measure it best:
+        //  - where the face points (turn and nod): from the middle of the ears to the nose, ~10 cm apart;
+        //  - sideways tilt only: the mouth -> eyes axis, perpendicular to that direction. Its depth (how far the
+        //    eyes sit in front of the mouth) is poorly estimated and is discarded, so it cannot nod or turn
+        //    the head.
+        // The line between the ears is not used for the tilt: in real videos it came out rotated about its
+        // middle by ~19°, leaning the head to one side; using the mouth -> eyes axis as the whole "up"
+        // direction (1.0.4) turned that depth error into a 25° nod and a 40° turn.
         val head = headRotation(b).alignedTo(chest)
         place(H.NECK)
         outGlobal[H.NECK] = Quat.slerp(chest, head, NECK_SHARE)

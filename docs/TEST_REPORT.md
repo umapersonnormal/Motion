@@ -1,4 +1,4 @@
-# Relatório de testes — KineTrace Mocap 1.0.4
+# Relatório de testes — KineTrace Mocap 1.0.5
 
 Data: 2026-12-11. Todos os resultados abaixo foram obtidos executando de fato os testes
 (nenhum resultado é estimado). Ambientes:
@@ -89,6 +89,35 @@ Blender 5.3 (importadores oficiais) — posição de cada osso comparada ao JSON
 [OK] people-detection.bvh 52 ossos, 538 quadros @12 fps  máx 0,017 cm
 [OK] people-detection.glb / .fbx          máx 0,001 cm
 ```
+### 1.0.5 — cabeça virada e abaixada (correção da 1.0.4)
+
+Relato do usuário com a 1.0.4: a cabeça continuava "inclinada". Medido no `jamal34.vmd` que ele exportou:
+- a inclinação lateral tinha caído, mas a cabeça ficava **virada 40°** e **abaixada 25°** em relação ao
+  peito, quase o tempo todo;
+- a exportação VMD transmite a cabeça com fidelidade (diferença máxima de 0,08°, teste
+  `headOrientationTransfers`), então o erro estava na reconstrução.
+
+Comparando o mesmo vídeo processado pelos dois métodos:
+
+| Método | Erro no vídeo do usuário |
+|---|---|
+| Orelhas (até a 1.0.3) | a linha entre as orelhas saía girada ~19° em torno do próprio meio |
+| Eixo boca→olhos como "cima" inteiro (1.0.4) | a profundidade dos olhos em relação à boca, mal estimada, virava aceno e giro |
+
+Correção (`JointSolver.headFrame`):
+- para onde a cabeça aponta (giro e aceno) vem da linha meio das orelhas → nariz;
+- a inclinação lateral vem só do eixo boca→olhos, perpendicular a essa direção (a profundidade dele é
+  descartada).
+
+No vídeo do usuário: giro 0,3°, aceno −4,0° e inclinação mediana de 4,3° em relação ao chão. O quadro 223
+foi de 19,3° para 0,1°.
+
+Testes (`NeckHeadTest`):
+- linha das orelhas girada 18,4° → erro de 0,0°;
+- olhos estimados 3 cm à frente → erro de 0,0°;
+- giro real de 35° com inclinação de 20° → acompanhado (erro de 0,0°);
+- os testes anteriores (flexão do pescoço, rosto à frente) continuam passando.
+
 ### 1.0.4 — cabeça inclinada para o lado; exportação VMD
 
 **Cabeça.** Relato do usuário: a cabeça ficava sempre inclinada para um lado. Medido nas duas capturas dele:
@@ -208,9 +237,9 @@ e o teste foi corrigido (rolagem até o botão e "voltar" real); a reexecução 
 
 ## 8. Build de lançamento
 
-`dist/KineTrace-Mocap-1.0.4.apk` (versionCode 5) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
+`dist/KineTrace-Mocap-1.0.5.apk` (versionCode 6) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
 minSdk 28 (Android 9), targetSdk 35, ABIs arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
-SHA-256 `3432ba1295f80a7aa6d6982b142ed294e8a02abe12d113d27b632673de89f6c6` (mesma chave de assinatura das versões anteriores, instala por cima).
+SHA-256 `1a31c7acb09477b51aa2bceb9d46d9adf0cf5fa0959b8937c00338c770108927` (mesma chave de assinatura das versões anteriores, instala por cima).
 
 Teste da build minificada (variante idêntica com a biblioteca x86_64 adicionada para o emulador):
 1. primeira execução **travou** ao criar o Pose Landmarker: `NoClassDefFoundError

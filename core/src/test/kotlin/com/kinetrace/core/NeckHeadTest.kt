@@ -55,18 +55,41 @@ class NeckHeadTest {
         assertTrue(neckTilt < 2.0); assertTrue(posErr < 0.01)
     }
 
-    @Test fun hiddenEarDoesNotTiltTheHead() {
+    /** As in the user's videos: the line between the ears comes out rotated about its middle by ~19°. */
+    @Test fun skewedEarLineDoesNotTiltTheHead() {
         val s = pose(0.0, 0.0)                      // upright
-        val (gp, gr) = s.gtClip.pose(0)
+        val (_, gr) = s.gtClip.pose(0)
         val lm = s.landmarks(0)
-        // one ear hidden by hair / the angle: the estimator places it 5 cm too low
-        lm[PoseLm.RIGHT_EAR] = lm[PoseLm.RIGHT_EAR] - Vec3(0.0, 0.05, 0.0)
+        lm[PoseLm.LEFT_EAR] = lm[PoseLm.LEFT_EAR] + Vec3(0.0, 0.025, 0.0)
+        lm[PoseLm.RIGHT_EAR] = lm[PoseLm.RIGHT_EAR] - Vec3(0.0, 0.025, 0.0)
         val (_, r) = solve(s, lm)
         val err = Math.toDegrees(Quat.angleBetween(r[H.HEAD], gr[H.HEAD]))
-        val u = gr[H.HEAD].conjugate().rotate(r[H.HEAD].rotate(Vec3.UNIT_Y))
-        val roll = Math.toDegrees(kotlin.math.atan2(-u.x, u.y))
         val earRoll = Math.toDegrees(kotlin.math.atan2(0.05, 0.15))
-        println("hidden ear 5 cm low: head tilt %.1f° (ears alone would give %.1f°), orientation error %.1f°".format(roll, earRoll, err))
-        assertTrue(kotlin.math.abs(roll) < 1.0); assertTrue(err < 5.0)
+        println("ear line rotated %.1f°: head orientation error %.1f°".format(earRoll, err))
+        assertTrue(err < 1.0)
+    }
+
+    /** As in the user's videos with 1.0.4: the eyes estimated ~3 cm in front of the mouth (depth error). */
+    @Test fun eyeDepthErrorDoesNotNodOrTurnTheHead() {
+        val s = pose(0.0, 0.0)
+        val (_, gr) = s.gtClip.pose(0)
+        val lm = s.landmarks(0)
+        val fwd = gr[H.HEAD].rotate(Vec3.UNIT_Z) * 0.03
+        for (i in listOf(PoseLm.LEFT_EYE_INNER, PoseLm.LEFT_EYE, PoseLm.LEFT_EYE_OUTER, PoseLm.RIGHT_EYE_INNER, PoseLm.RIGHT_EYE, PoseLm.RIGHT_EYE_OUTER)) lm[i] = lm[i] + fwd
+        val (_, r) = solve(s, lm)
+        val err = Math.toDegrees(Quat.angleBetween(r[H.HEAD], gr[H.HEAD]))
+        println("eyes 3 cm too far forward: head orientation error %.1f°".format(err))
+        assertTrue(err < 1.0)
+    }
+
+    /** Real sideways tilt and turn of the head are still followed. */
+    @Test fun realTiltAndTurnAreFollowed() {
+        val s = SyntheticScene()
+        s.gtClip.setRotation(0, H.HEAD, Quat.axisAngle(Vec3.UNIT_Y, Math.toRadians(35.0)) * Quat.axisAngle(Vec3.UNIT_Z, Math.toRadians(20.0)))
+        val (_, gr) = s.gtClip.pose(0)
+        val (_, r) = solve(s, s.landmarks(0))
+        val err = Math.toDegrees(Quat.angleBetween(r[H.HEAD], gr[H.HEAD]))
+        println("head turned 35° and tilted 20°: orientation error %.1f°".format(err))
+        assertTrue(err < 1.0)
     }
 }
