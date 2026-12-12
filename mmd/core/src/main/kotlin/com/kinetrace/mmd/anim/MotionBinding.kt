@@ -20,6 +20,8 @@ class MotionBinding(val model: MmdModel, val motion: MmdMotion) {
     }
     private val ikBones = model.bones.withIndex().filter { it.value.isIk }.map { it.index }
 
+    fun hasMorphTrack(i: Int) = morphTracks.getOrNull(i) != null
+
     val boundBones get() = boneTracks.count { it != null }
     val boundMorphs get() = morphTracks.count { it != null }
     val unboundBoneNames get() = motion.bones.keys.filter { k -> model.bones.none { it.name == k || LeReader.vmdKey(it.name, 15) == k } }

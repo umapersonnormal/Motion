@@ -15,6 +15,7 @@ dependencies {
     api(project(":mocap-core"))          // shared math (Vec3, Quat, Mat3)
     api(libs.gdx.core)
     api(libs.gdx.bullet)                 // Bullet physics (same engine family MikuMikuDance uses)
+    implementation(libs.junrar)          // RAR4 archives (UnRAR licence: extraction only)
     testImplementation(libs.junit)
     testRuntimeOnly("com.badlogicgames.gdx:gdx-bullet-platform:${libs.versions.gdx.get()}:natives-desktop")
     testRuntimeOnly("com.badlogicgames.gdx:gdx-platform:${libs.versions.gdx.get()}:natives-desktop")

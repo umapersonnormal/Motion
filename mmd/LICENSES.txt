@@ -1,0 +1,166 @@
+KineStage — Licenças, créditos e avisos de distribuição
+=======================================================
+
+O código do KineStage foi escrito especificamente para este projeto:
+leitores dos formatos PMX 2.0/2.1, PMD, VMD e VPD, motor de animação
+(interpolação Bézier do VMD, ossos com herança/付与, IK CCD com limites,
+camadas de deformação, expressões de vértice/UV/osso/material/grupo),
+câmera e luz do VMD, integração da física, importação de ZIP/RAR/pastas,
+renderizador OpenGL ES 3.0 (skinning BDEF/SDEF na GPU, toon, esfera,
+especular, contorno, sombra no chão e auto-sombra) e interface.
+
+Nenhum código do MikuMikuDance (programa gratuito, de código fechado, de
+Yu Higuchi) é usado ou distribuído. As rampas de toon usadas para os
+"toon01…toon10" compartilhados do MMD são gradientes gerados pelo próprio
+aplicativo; os bitmaps originais do MMD não são incluídos.
+
+MMD Tools (Blender add-on, GPL-3.0) foi usado APENAS durante o
+desenvolvimento, como referência de comportamento e como "oráculo" nos
+testes automáticos (comparando posições de ossos e da câmera). Nenhum código
+do MMD Tools foi copiado ou portado e nada dele é distribuído no aplicativo.
+
+Todo o processamento acontece no aparelho. O aplicativo não declara permissão
+de Internet. Modelos, movimentos e músicas importados ficam na pasta privada
+do aplicativo.
+
+IMPORTANTE — conteúdo de terceiros: modelos (.pmx/.pmd), movimentos (.vmd),
+poses (.vpd) e músicas pertencem aos seus autores. Respeite os termos de uso
+de cada um (o KineStage mostra o comentário/termos do modelo em "Info").
+Nenhum modelo, movimento ou música é distribuído com o aplicativo.
+
+-----------------------------------------------------------------------------
+1. BIBLIOTECAS INCLUÍDAS NO APK
+-----------------------------------------------------------------------------
+
+Bullet Physics (via gdx-bullet) — Erwin Coumans e colaboradores — zlib
+  https://github.com/bulletphysics/bullet3
+
+libGDX 1.14.2 (gdx, gdx-bullet: invólucro Java/JNI do Bullet, bibliotecas
+  nativas libgdx.so e libgdx-bullet.so) — Mario Zechner, Nathan Sweet e
+  colaboradores — Apache License 2.0 — https://github.com/libgdx/libgdx
+
+junrar 7.5.5 (extração de arquivos RAR4) — UnRAR License (texto abaixo)
+  https://github.com/junrar/junrar
+  Aviso exigido pela licença: este código não pode ser usado para desenvolver
+  um compactador compatível com RAR (WinRAR). O KineStage apenas extrai.
+
+SLF4J API (dependência do junrar) — QOS.ch — MIT License
+  https://www.slf4j.org
+
+AndroidX (Core, Activity, Lifecycle), Jetpack Compose (UI, Material 3,
+  Material Icons) — The Android Open Source Project — Apache License 2.0
+  Ícones Material (Pause, SkipNext, SkipPrevious, Loop, FolderOpen, Videocam)
+  copiados como dados de caminho — Apache License 2.0.
+
+Kotlin Standard Library, kotlinx.coroutines — JetBrains s.r.o. — Apache 2.0
+
+KineTrace mocap-core (matemática Vec3/Quat/Mat3) — parte deste projeto.
+
+-----------------------------------------------------------------------------
+2. FERRAMENTAS USADAS SÓ NO DESENVOLVIMENTO / TESTES (não distribuídas)
+-----------------------------------------------------------------------------
+
+Blender (bpy, GPL) + MMD Tools 4.5.14 (GPL-3.0): oráculo de referência.
+Arquivos de teste de terceiros (não distribuídos, não versionados): modelo
+"初音ミク" miku_v2.pmd, movimentos wavefile_v2.vmd / wavefile_camera.vmd e
+poses 01.vpd / 02.vpd dos exemplos do three.js; modelo Kasane Teto (SynthV)
+fornecido pelo usuário.
+
+-----------------------------------------------------------------------------
+3. TEXTOS DAS LICENÇAS
+-----------------------------------------------------------------------------
+
+--- zlib License (Bullet Physics) ---
+
+The files in this repository are licensed under the zlib license, except for the files under 'Extras' and examples/ThirdPartyLibs.
+
+Bullet Continuous Collision Detection and Physics Library
+http://bulletphysics.org
+
+This software is provided 'as-is', without any express or implied warranty.
+In no event will the authors be held liable for any damages arising from the use of this software.
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it freely,
+subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+--- UnRAR License (junrar) ---
+ ******    *****   ******   UnRAR - free utility for RAR archives
+ **   **  **   **  **   **  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ ******   *******  ******    License for use and distribution of
+ **   **  **   **  **   **   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ **   **  **   **  **   **         FREE portable version
+                                   ~~~~~~~~~~~~~~~~~~~~~
+
+      The source code of UnRAR utility is freeware. This means:
+
+   1. All copyrights to RAR and the utility UnRAR are exclusively
+      owned by the author - Alexander Roshal.
+
+   2. The UnRAR sources may be used in any software to handle RAR
+      archives without limitations free of charge, but cannot be used
+      to re-create the RAR compression algorithm, which is proprietary.
+      Distribution of modified UnRAR sources in separate form or as a
+      part of other software is permitted, provided that it is clearly
+      stated in the documentation and source comments that the code may
+      not be used to develop a RAR (WinRAR) compatible archiver.
+
+   3. The UnRAR utility may be freely distributed. It is allowed
+      to distribute UnRAR inside of other software packages.
+
+   4. THE RAR ARCHIVER AND THE UnRAR UTILITY ARE DISTRIBUTED "AS IS".
+      NO WARRANTY OF ANY KIND IS EXPRESSED OR IMPLIED.  YOU USE AT 
+      YOUR OWN RISK. THE AUTHOR WILL NOT BE LIABLE FOR DATA LOSS, 
+      DAMAGES, LOSS OF PROFITS OR ANY OTHER KIND OF LOSS WHILE USING
+      OR MISUSING THIS SOFTWARE.
+
+   5. Installing and using the UnRAR utility signifies acceptance of
+      these terms and conditions of the license.
+
+   6. If you don't agree with terms of the license you must remove
+      UnRAR files from your storage devices and cease to use the
+      utility.
+
+      Thank you for your interest in RAR and UnRAR.
+
+
+                                            Alexander L. Roshal
+--- MIT License (SLF4J) ---
+Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland)
+All rights reserved.
+
+Permission is hereby granted, free  of charge, to any person obtaining
+a  copy  of this  software  and  associated  documentation files  (the
+"Software"), to  deal in  the Software without  restriction, including
+without limitation  the rights to  use, copy, modify,  merge, publish,
+distribute,  sublicense, and/or sell  copies of  the Software,  and to
+permit persons to whom the Software  is furnished to do so, subject to
+the following conditions:
+
+The  above  copyright  notice  and  this permission  notice  shall  be
+included in all copies or substantial portions of the Software.
+
+THE  SOFTWARE IS  PROVIDED  "AS  IS", WITHOUT  WARRANTY  OF ANY  KIND,
+EXPRESS OR  IMPLIED, INCLUDING  BUT NOT LIMITED  TO THE  WARRANTIES OF
+MERCHANTABILITY,    FITNESS    FOR    A   PARTICULAR    PURPOSE    AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE,  ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+
+
+--- Apache License 2.0 (libGDX, AndroidX, Jetpack Compose, Kotlin) ---
+Licensed under the Apache License, Version 2.0 (the "License"); you may not
+use these files except in compliance with the License. You may obtain a copy
+of the License at http://www.apache.org/licenses/LICENSE-2.0
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations.
+Componentes Apache 2.0 são redistribuídos sem modificações; seus avisos de
+copyright permanecem nos próprios artefatos.
