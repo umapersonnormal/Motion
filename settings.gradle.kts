@@ -16,3 +16,5 @@ rootProject.name = "KineTrace"
 include(":mocap-core")
 project(":mocap-core").projectDir = file("core")
 include(":app")
+include(":mmd-core")
+project(":mmd-core").projectDir = file("mmd/core")
