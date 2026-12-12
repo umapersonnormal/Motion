@@ -1,4 +1,4 @@
-# Relatório de testes — KineTrace Mocap 1.0.1
+# Relatório de testes — KineTrace Mocap 1.0.3
 
 Data: 2026-12-11. Todos os resultados abaixo foram obtidos executando de fato os testes
 (nenhum resultado é estimado). Ambientes:
@@ -89,6 +89,31 @@ Blender 5.3 (importadores oficiais) — posição de cada osso comparada ao JSON
 [OK] people-detection.bvh 52 ossos, 538 quadros @12 fps  máx 0,017 cm
 [OK] people-detection.glb / .fbx          máx 0,001 cm
 ```
+### 1.0.3 — cabeça e pescoço projetados para frente
+
+Relato do usuário: em todos os vídeos, a cabeça e o pescoço ficavam muito à frente. Medido no BVH
+exportado do vídeo dele: o pescoço inclinava em média 44° para frente em relação ao chão (49° em relação
+à parte alta da coluna), enquanto a própria cabeça ficava reta (-2°). Resultado: a cabeça ficava deslocada
+cerca de 11 cm para frente, sem inclinar.
+
+Causa: o osso do pescoço era apontado do meio dos ombros para o meio das orelhas. Essa direção depende da
+profundidade estimada do rosto em relação aos ombros, a parte menos confiável da estimativa monocular.
+Nos vídeos de teste o rosto vinha 3–6 cm à frente (pescoço a 8–17°); no vídeo do usuário, muito mais.
+
+Correção (`JointSolver`):
+- A orientação da cabeça continua vindo só dos pontos do rosto (orelhas e nariz). Eles ficam próximos
+  entre si, então a disposição relativa é confiável.
+- O pescoço passa a assumir 60% da rotação da cabeça em relação ao peito, como a coluna cervical, em vez
+  de mirar as orelhas.
+
+Testes novos (`NeckHeadTest`):
+- Olhar para baixo de verdade (flexão de 45°): a cabeça acompanha, com erro de orientação de 0,0° e de
+  posição de 0,8 cm.
+- Rosto estimado 8 cm à frente com a cabeça reta: o pescoço fica a 0,0° e a cabeça no lugar certo. O
+  método antigo inclinava o pescoço 26,6°.
+
+Nos 4 vídeos reais de teste, o pescoço agora fica entre -4° e 6°. Todos os 61 testes passam.
+
 ### 1.0.1 — correção do FBX sem animação em leitores estritos
 
 Relato do usuário: ao importar o FBX/BVH no **Prisma 3D** (Android), a animação não vinha. Reproduzido com
@@ -143,9 +168,9 @@ e o teste foi corrigido (rolagem até o botão e "voltar" real); a reexecução 
 
 ## 8. Build de lançamento
 
-`dist/KineTrace-Mocap-1.0.1.apk` (versionCode 2) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
+`dist/KineTrace-Mocap-1.0.3.apk` (versionCode 4) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
 minSdk 28 (Android 9), targetSdk 35, ABIs arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
-SHA-256 `e6c2f02287df2efe9efcf703a6759a97f7b5e6ca8aba6b096ee57692b24a4b61` (mesma chave de assinatura da 1.0.0, instala por cima).
+SHA-256 `feaa88fc6114a80e9cc064cd78f86adbad8661c2fbbdd3ff51088437e5a2f40c` (mesma chave de assinatura das versões anteriores, instala por cima).
 
 Teste da build minificada (variante idêntica com a biblioteca x86_64 adicionada para o emulador):
 1. primeira execução **travou** ao criar o Pose Landmarker: `NoClassDefFoundError

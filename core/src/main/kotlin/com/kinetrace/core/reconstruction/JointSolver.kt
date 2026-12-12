@@ -76,6 +76,8 @@ class JointSolver(private val sk: Skeleton, fps: Double = 30.0) {
         const val MAX_TWIST_SPEED = 14.0 // rad/s
         private const val KEY_CHEST = -1
         private const val KEY_HEAD = -2
+        /** Share of the head-on-chest rotation taken by the neck (cervical spine); the rest is at the skull base. */
+        const val NECK_SHARE = 0.6
     }
 
     /**
@@ -102,13 +104,18 @@ class JointSolver(private val sk: Skeleton, fps: Double = 30.0) {
         outGlobal[H.SPINE1] = Quat.slerp(outGlobal[H.HIPS], chest, 2.0 / 3.0); place(H.SPINE1)
         outGlobal[H.SPINE2] = chest; place(H.SPINE2)
 
-        // Head & neck
+        // Head & neck. The head's orientation comes from the face landmarks alone (ears and nose are close
+        // together, so their relative layout is reliable). The neck is NOT aimed at the ears: that direction
+        // depends on the estimated depth of the face relative to the shoulders, the least reliable part of a
+        // monocular estimate, and it pushed the head far forward in some videos. As in the cervical spine,
+        // the neck takes a fixed share of the head's rotation relative to the chest.
         val earMid = Vec3.mid(b[PoseLm.LEFT_EAR], b[PoseLm.RIGHT_EAR])
         val headFwd = b[PoseLm.NOSE] - earMid
+        val head = frameRot(KEY_HEAD, Vec3.UNIT_X, Vec3.UNIT_Z, b[PoseLm.LEFT_EAR] - b[PoseLm.RIGHT_EAR], headFwd).alignedTo(chest)
         place(H.NECK)
-        outGlobal[H.NECK] = rbf(H.NECK, Vec3.UNIT_Z, earMid - outPos[H.NECK], headFwd)
+        outGlobal[H.NECK] = Quat.slerp(chest, head, NECK_SHARE)
         place(H.HEAD)
-        outGlobal[H.HEAD] = frameRot(KEY_HEAD, Vec3.UNIT_X, Vec3.UNIT_Z, b[PoseLm.LEFT_EAR] - b[PoseLm.RIGHT_EAR], headFwd)
+        outGlobal[H.HEAD] = head
 
         val chestUp = chest.rotate(Vec3.UNIT_Y)
         val chestFwd = chest.rotate(Vec3.UNIT_Z)
