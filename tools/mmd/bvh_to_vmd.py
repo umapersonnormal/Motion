@@ -48,6 +48,11 @@ bpy.ops.import_anim.bvh(filepath=bvh, global_scale=0.01, frame_start=1, use_fps_
                         update_scene_fps=True, update_scene_duration=True, rotate_mode='NATIVE', axis_forward='-Z', axis_up='Y')
 S = [o for o in sc.objects if o.type == 'ARMATURE' and o != T][0]
 f0, f1 = (int(x) for x in S.animation_data.action.frame_range)
+# VMD runs at 30 frames per second: sample the source at t = n / 30 s whatever its own frame rate
+src_fps = sc.render.fps / sc.render.fps_base
+step = src_fps / 30.0
+N = int((f1 - f0) / step + 1e-6)          # last VMD frame
+print("source %.3f fps, %d frames -> VMD 30 fps, frames 0-%d (step %.3f)" % (src_fps, f1 - f0 + 1, N, step))
 
 # ---- mapping (source -> target, target "child" used for rest direction, align?) -------------------
 M = {}  # target -> (source, source_child_head_or_None(tail), target_child_head_or_None(tail), align)
@@ -110,8 +115,10 @@ for pb in T.pose.bones: pb.rotation_mode = 'QUATERNION'
 center = T.pose.bones['センター']
 keyed = list(M.keys())
 
-for f in range(f0, f1 + 1):
-    sc.frame_set(f)
+for n in range(0, N + 1):
+    sf = f0 + n * step
+    sc.frame_set(int(sf), subframe=sf - int(sf))
+    f = f0 + n  # (only used for "first frame" tests below)
     target_rot = {}
     for t, (s, *_r) in M.items():
         Rw = RS @ S.pose.bones[s].matrix.to_3x3()
@@ -141,16 +148,17 @@ for f in range(f0, f1 + 1):
     have_hip = (pose['足.L'].translation + pose['足.R'].translation) / 2
     delta = want_hip - have_hip
     center.location = rest['センター'].to_3x3().inverted() @ delta
-    center.keyframe_insert('location', frame=f - f0, group='センター')
+    center.keyframe_insert('location', frame=n, group='センター')
     for t in keyed:
         q = basis[t].to_quaternion()
         pb = T.pose.bones[t]
         if (pb.rotation_quaternion.dot(q) if f > f0 else 1) < 0: q.negate()
         pb.rotation_quaternion = q
-        pb.keyframe_insert('rotation_quaternion', frame=f - f0, group=t)  # animation starts at time 0
+        pb.keyframe_insert('rotation_quaternion', frame=n, group=t)  # animation starts at time 0
 S.animation_data_clear()  # the source is no longer needed; avoid it shifting the scene range
-sc.frame_start, sc.frame_end = 0, f1 - f0
-print("keyed frames 0-%d" % (f1 - f0))
+sc.render.fps, sc.render.fps_base = 30, 1.0
+sc.frame_start, sc.frame_end = 0, N
+print("keyed frames 0-%d" % N)
 
 # ---- leg IK bones follow the captured feet ----------------------------------------------------
 ik_pairs = [(n, t) for n, t in (('足ＩＫ.L', '足首.L'), ('足ＩＫ.R', '足首.R'), ('つま先ＩＫ.L', 'つま先.L'), ('つま先ＩＫ.R', 'つま先.R'))
@@ -158,7 +166,7 @@ ik_pairs = [(n, t) for n, t in (('足ＩＫ.L', '足首.L'), ('足ＩＫ.R', '�
 print("ik bones:", [n for n, _ in ik_pairs])
 for n, _ in ik_pairs: T.pose.bones[n].rotation_mode = 'QUATERNION'
 vl = bpy.context.view_layer
-for fr in range(0, f1 - f0 + 1):
+for fr in range(0, N + 1):
     sc.frame_set(fr)
     for n, t in ik_pairs:                         # 足ＩＫ before つま先ＩＫ (its child)
         vl.update()
@@ -184,12 +192,12 @@ bpy.ops.object.select_all(action='DESELECT')
 root.select_set(True); bpy.context.view_layer.objects.active = root
 r = bpy.ops.mmd_tools.export_vmd(filepath=out, scale=1.0 / SCALE,  # exporter multiplies: undo the import scale
                                    use_pose_mode=False, use_frame_range=False)
-print("EXPORT", r, out, os.path.getsize(out), "frames 0-%d" % (f1 - f0))
+print("EXPORT", r, out, os.path.getsize(out), "frames 0-%d" % N)
 
 # ---- reference pose for validation: FK bone heads (MMD units, MMD axes) for every frame ----------
 ref = out + ".ref.tsv"
 with open(ref, "w") as fh:
-    for fr in range(0, f1 - f0 + 1, 1):
+    for fr in range(0, N + 1):
         sc.frame_set(fr)
         for pb in T.pose.bones:
             nj = pb.mmd_bone.name_j

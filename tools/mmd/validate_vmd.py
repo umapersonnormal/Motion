@@ -39,38 +39,34 @@ def torso_t(): return (head(T, '首') - (head(T, '足.L') + head(T, '足.R')) / 
 def torso_s(): return (head(S, 'Neck') - (head(S, 'LeftUpLeg') + head(S, 'RightUpLeg')) / 2).normalized()
 def ang(a, b): return math.degrees(a.angle(b))
 f0, f1 = (int(x) for x in S.animation_data.action.frame_range)
-# FBX import can start the action at frame 0 or 1: pick the offset that matches
-best = None
-for off in (0, 1, -1):
-    e = []
-    for f in range(f0 + 5, f1, 40):
-        sc.frame_set(f); s = sdir(f'LeftArm', f'LeftForeArm')
-        sc.frame_set(f + off); e.append(ang(tdir('腕.L', 'ひじ.L'), s))
-    m = sum(e) / len(e)
-    if best is None or m < best[1]: best = (off, m)
-off = best[0]
-sc.frame_set(f0); s_hip0 = (head(S, 'LeftUpLeg') + head(S, 'RightUpLeg')) / 2 * k; s_hip0.z = 0
-sc.frame_set(f0 + off); t_hip0 = (head(T, '足.L') + head(T, '足.R')) / 2; t_hip0.z = 0
+# frames are matched by time: VMD frame n (30 fps; Blender frame n + 1 after MMD Tools) <-> source t = n / 30 s
+step = (sc.render.fps / sc.render.fps_base) / 30.0
+N = int((f1 - f0) / step + 1e-6)
+def set_src(n): sf = f0 + n * step; sc.frame_set(int(sf), subframe=sf - int(sf))
+def set_tgt(n): sc.frame_set(n + 1)
+off = "por tempo (passo %.2f quadros do BVH por quadro do VMD)" % step
+set_src(0); s_hip0 = (head(S, 'LeftUpLeg') + head(S, 'RightUpLeg')) / 2 * k; s_hip0.z = 0
+set_tgt(0); t_hip0 = (head(T, '足.L') + head(T, '足.R')) / 2; t_hip0.z = 0
 errs = {n: [] for n in segs}; errs['tronco'] = []
-hip_err = []; frames = list(range(f0, f1 + 1))
-for f in frames:
-    sc.frame_set(f)
+hip_err = []; frames = list(range(0, N + 1))
+for n_ in frames:
+    set_src(n_)
     sd = {n: sdir(*sp) for n, (tp, sp) in segs.items()}; st = torso_s()
     shc = (head(S, 'LeftUpLeg') + head(S, 'RightUpLeg')) / 2 * k - s_hip0
-    sc.frame_set(f + off)
+    set_tgt(n_)
     for n, (tp, sp) in segs.items(): errs[n].append(ang(tdir(*tp), sd[n]))
     errs['tronco'].append(ang(torso_t(), st))
     thc = (head(T, '足.L') + head(T, '足.R')) / 2 - t_hip0
     hip_err.append((thc - shc).length)
-print("frame offset", off, "| frames compared", len(frames))
+print("alinhamento", off, "| quadros do VMD comparados", len(frames))
 print("%-14s %8s %8s %8s" % ("segmento", "média°", "p95°", "máx°"))
 for n, e in errs.items():
     e2 = sorted(e)
     print("%-14s %8.2f %8.2f %8.2f" % (n, sum(e) / len(e), e2[int(0.95 * (len(e2) - 1))], e2[-1]))
 print("trajeto do quadril (escalado, relativo ao 1º quadro): média %.1f mm, máx %.1f mm" % (1000 * sum(hip_err) / len(hip_err), 1000 * max(hip_err)))
 # motion range sanity: the character really moves
-sc.frame_set(f0 + off); a = (head(T, '足.L') + head(T, '足.R')) / 2
-sc.frame_set(f1 + off); b = (head(T, '足.L') + head(T, '足.R')) / 2
+set_tgt(0); a = (head(T, '足.L') + head(T, '足.R')) / 2
+set_tgt(N); b = (head(T, '足.L') + head(T, '足.R')) / 2
 print("deslocamento do quadril do 1º ao último quadro: %.2f m" % (b - a).length)
 
 # round trip against the retarget's own pose (MMD units, MMD axes; Blender frame = VMD frame + 1 here)

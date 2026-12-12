@@ -16,9 +16,15 @@ import org.junit.Test
  * pose (the retarget's own forward-kinematics pose, exported next to the VMD).
  */
 class BvhVmdTest {
-    @Test fun tetoCapture() {
+    /** 30 fps capture (20261211_171652.bvh). */
+    @Test fun tetoCapture() = check("oracle/teto_bvh.vmd", "oracle/teto_bvh_ref.tsv", 704)
+
+    /** 60 fps capture (jamal.bvh, 767 frames): resampled to MMD's 30 fps, same duration. */
+    @Test fun tetoCapture60fps() = check("oracle/teto_jamal.vmd", "oracle/teto_jamal_ref.tsv", 383)
+
+    private fun check(vmd: String, refFile: String, lastFrame: Int) {
         val model = MmdLoader.loadModel(TestAssets.file("teto/Kasane Teto SV_TEX.pmx").readBytes())
-        val bytes = TestAssets.file("oracle/teto_bvh.vmd").readBytes()
+        val bytes = TestAssets.file(vmd).readBytes()
         val motion = VmdParser.parse(bytes)
         println("VMD model name '${motion.modelName}', ${motion.bones.size} bone tracks, ${motion.boneKeyCount} keys, ${motion.morphs.size} morph tracks, maxFrame ${motion.maxFrame}, ik keys ${motion.ik.size}")
         // every name must be a Teto bone (VMD stores names truncated to 15 Shift-JIS bytes)
@@ -34,7 +40,7 @@ class BvhVmdTest {
         assertTrue("ambiguous bone names in model: $dup", dup.none { it in motion.bones.keys })
 
         val ref = HashMap<Int, HashMap<String, Vec3>>()
-        TestAssets.file("oracle/teto_bvh_ref.tsv").forEachLine { l ->
+        TestAssets.file(refFile).forEachLine { l ->
             val p = l.split('\t'); ref.getOrPut(p[0].toInt()) { HashMap() }[p[1]] = Vec3(p[2].toDouble(), p[3].toDouble(), p[4].toDouble())
         }
         val rt = MmdRuntime(model)
@@ -54,7 +60,8 @@ class BvhVmdTest {
         println("frames ${ref.size}, mean error %.4f MMD units (%.2f mm)".format(sum / n, sum / n * 80))
         for ((k, v) in hist) { val so = v.sorted(); println("  $k: median %.4f p90 %.4f p99 %.4f; frames > 0.05: ${v.count { it > 0.05 }}".format(so[so.size / 2], so[so.size * 9 / 10], so[so.size * 99 / 100])) }
         for (name in check) println("  %-6s worst %.4f".format(name, worst[name] ?: -1.0))
-        assertTrue(ref.size >= 700)
+        assertEquals(lastFrame, motion.maxFrame)
+        assertEquals(lastFrame + 1, ref.size)
         assertTrue("upper body differs", check.filter { !it.contains("足") && !it.contains("ひざ") && !it.contains("つま先") }.all { (worst[it] ?: 0.0) < 0.05 })
         assertTrue("legs differ", listOf("左足首", "右足首", "左ひざ", "右ひざ", "左つま先", "右つま先").all { (worst[it] ?: 0.0) < 0.5 })
     }

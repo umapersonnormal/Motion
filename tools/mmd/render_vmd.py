@@ -28,7 +28,7 @@ bpy.ops.import_anim.bvh(filepath=bvh, global_scale=0.01 * k, frame_start=1, use_
                         update_scene_duration=False, rotate_mode='NATIVE', axis_forward='-Z', axis_up='Y')
 S = [o for o in sc.objects if o.type == 'ARMATURE' and o != T][0]
 # the VMD starts on the stage centre: move the source by its first-frame hip offset, then beside the character
-sc.frame_set(1)
+sc.frame_set(int(S.animation_data.action.frame_range[0]))
 h0 = S.matrix_world @ ((S.pose.bones['LeftUpLeg'].head + S.pose.bones['RightUpLeg'].head) / 2)
 S.location.x += 1.1 - h0.x; S.location.y -= h0.y
 mat = bpy.data.materials.new("stick"); mat.use_nodes = True
@@ -58,8 +58,11 @@ w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.77, 0.8, 1)
 sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sc.collection.objects.link(sun); sun.rotation_euler = (0.7, 0.2, 0.3); sun.data.energy = 3
 bpy.ops.mesh.primitive_plane_add(size=30); floor = bpy.context.object
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 30
-for f in frames:
-    sc.frame_set(f); place_sticks()
+f0s = int(S.animation_data.action.frame_range[0])
+step = (sc.render.fps / sc.render.fps_base) / 30.0   # source frames per VMD frame
+for f in frames:                                        # f = VMD frame
+    sf = f0s + f * step; sc.frame_set(int(sf), subframe=sf - int(sf)); place_sticks()
+    sc.frame_set(f + 1)                                 # MMD Tools: VMD frame 0 -> Blender frame 1
     hip = T.matrix_world @ ((T.pose.bones['足.L'].head + T.pose.bones['足.R'].head) / 2)
     tgt = hip + Vector((0.55, 0, 0)); tgt.z = 0.8
     cam.location = tgt + Vector((0, -3.9, 0.35)); cam.rotation_euler = (math.radians(85), 0, 0)

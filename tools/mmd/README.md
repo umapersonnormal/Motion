@@ -15,6 +15,8 @@ O que o `bvh_to_vmd.py` faz:
 - Recentraliza o primeiro quadro na origem, só no plano horizontal.
 - Posiciona 足ＩＫ e つま先ＩＫ sobre os pés.
 - Desliga o IK das pernas no quadro 0, para o MMD reproduzir a perna capturada exatamente.
+- Reamostra qualquer taxa de quadros do BVH (30 ou 60 qps, por exemplo) para os 30 qps do VMD,
+  mantendo a duração. A validação compara os quadros pelo tempo.
 
 Exemplo:
 
