@@ -60,6 +60,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIncoming(intent) }
 
     private fun handleIncoming(intent: Intent?) {
+        if (BuildConfig.DEBUG && intent != null) {
+            // test hooks (debug builds only): am start --ei debugShading N --ez selfShadow false ...
+            if (intent.hasExtra("debugShading")) vm.renderer.debugShading = intent.getIntExtra("debugShading", 0)
+            if (intent.hasExtra("selfShadow")) vm.stage.settings.selfShadow = intent.getBooleanExtra("selfShadow", true)
+            if (intent.hasExtra("groundShadow")) vm.stage.settings.groundShadow = intent.getBooleanExtra("groundShadow", true)
+            if (intent.hasExtra("edges")) vm.stage.settings.edges = intent.getBooleanExtra("edges", true)
+            vm.requestRender()
+        }
         val uri: Uri? = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)

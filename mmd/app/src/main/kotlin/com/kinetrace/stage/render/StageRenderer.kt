@@ -22,6 +22,8 @@ data class FrameInfo(val frame: Float, val maxFrame: Int, val playing: Boolean, 
 class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, private val onGpuReset: (StageModel) -> Unit) : GlRenderer {
     val camera = OrbitCamera()
     @Volatile var continuous = true
+    /** Debug builds only: 1 = N·L, 2 = self-shadow factor, 3 = normals. */
+    @Volatile var debugShading = 0
 
     private var width = 1; private var height = 1
     private lateinit var modelProg: Gl.Uniforms; private var modelP = 0
@@ -31,7 +33,7 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
     private lateinit var lineProg: Gl.Uniforms; private var lineP = 0
     private var white = 0
     private val sharedToons = IntArray(10)
-    private var shadowFbo = 0; private var shadowTex = 0
+    private var shadowFbo = 0; private var shadowTex = 0; private var shadowOk = false
     private val shadowSize = 2048
     private var floorVao = 0; private var floorCount = 0; private var gridFirst = 0; private var gridCount = 0
     private var overlayVao = 0; private var overlayVbo = 0
@@ -57,7 +59,7 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
         overlayVao = Gl.genVao(); overlayVbo = Gl.genBuffer()
         overlayRanges.clear()
         // a new GL context: every model needs its GPU resources again
-        synchronized(stage) { for (m in stage.models) { m.gpu = null; ensureGpu(m) } }
+        stage.locked { for (m in stage.models) { m.gpu = null; ensureGpu(m) } }
         lastNanos = 0L
     }
 
@@ -69,7 +71,7 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
 
     override fun onSize(width: Int, height: Int) { this.width = maxOf(1, width); this.height = maxOf(1, height) }
 
-    override fun onRelease() { synchronized(stage) { for (m in stage.models) m.gpu = null } }
+    override fun onRelease() { stage.locked { for (m in stage.models) m.gpu = null } }
 
     private fun createShadowMap() {
         shadowTex = Gl.genTexture()
@@ -85,6 +87,10 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFbo)
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, shadowTex, 0)
         GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
+        GLES30.glReadBuffer(GLES30.GL_NONE)
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        shadowOk = status == GLES30.GL_FRAMEBUFFER_COMPLETE
+        android.util.Log.i("KineStage", "shadow map framebuffer status 0x" + Integer.toHexString(status) + " ok=" + shadowOk)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
@@ -107,7 +113,7 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
         GLES30.glBindVertexArray(0)
     }
 
-    override fun onDraw(): Boolean = synchronized(stage) { drawLocked() }
+    override fun onDraw(): Boolean = stage.locked { drawLocked() }
 
     private fun drawLocked(): Boolean {
         val now = SystemClock.elapsedRealtimeNanos()
@@ -139,7 +145,7 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
         val lc = light.color
 
         // ---- self-shadow depth pass
-        val selfShadow = s.selfShadow && stage.models.isNotEmpty()
+        val selfShadow = s.selfShadow && shadowOk && stage.models.isNotEmpty()
         if (selfShadow) renderShadowMap(ld)
 
         // ---- main pass
@@ -150,6 +156,8 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT or GLES30.GL_STENCIL_BUFFER_BIT)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthFunc(GLES30.GL_LEQUAL)
+        // MMD's front faces end up clockwise once the model is mirrored into GL's right-handed space
+        GLES30.glFrontFace(GLES30.GL_CW)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFuncSeparate(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
 
@@ -262,6 +270,7 @@ class StageRenderer(val stage: Stage, private val onFrame: (FrameInfo) -> Unit, 
         GLES30.glUniform1i(u["uTex"], 0); GLES30.glUniform1i(u["uSphere"], 1); GLES30.glUniform1i(u["uToon"], 2)
         GLES30.glUniform1i(u["uShadowMap"], 3); GLES30.glUniform1i(u["uBones"], 4)
         GLES30.glUniform1f(u["uShadowTexel"], 1f / shadowSize)
+        GLES30.glUniform1i(u["uDebug"], debugShading)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE3); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowTex)
         g.bind(4)
         var first = 0

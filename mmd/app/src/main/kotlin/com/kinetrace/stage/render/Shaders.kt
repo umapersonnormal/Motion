@@ -3,7 +3,7 @@ package com.kinetrace.stage.render
 /**
  * GLSL ES 3.00 shaders. Skinning (BDEF1/2/4, SDEF; QDEF is blended linearly) reads per-bone 3x4 matrices and
  * rotation quaternions from a float texture, so models with any number of bones fit. The model is posed in
- * MMD's left-handed space and mirrored on Z here, which also turns MMD's clockwise front faces into GL's CCW.
+ * MMD's left-handed space and mirrored on Z here; the renderer then treats clockwise triangles as front faces.
  *
  * Material shading follows MMD's model: colour = clamp(diffuse·light + ambient) × texture, sphere map
  * (multiply/add), toon ramp looked up with N·L (and the self-shadow term), plus Blinn specular.
@@ -77,6 +77,7 @@ uniform sampler2D uTex; uniform sampler2D uSphere; uniform sampler2D uToon;
 uniform int uUseTex; uniform int uSphereMode; uniform int uUseToon;
 uniform vec4 uTexMul; uniform vec4 uTexAdd; uniform vec4 uSphMul; uniform vec4 uSphAdd; uniform vec4 uToonMul; uniform vec4 uToonAdd;
 uniform highp sampler2DShadow uShadowMap; uniform int uSelfShadow; uniform float uShadowTexel;
+uniform int uDebug;
 out vec4 fragColor;
 vec3 factors(vec3 c, vec4 m, vec4 a) {
     c = mix(vec3(1.0), c * m.rgb, m.a);
@@ -112,6 +113,9 @@ void main() {
         color += pow(max(dot(h, n), 0.0), uSpecPower) * uSpecular * uLightColor;
     }
     fragColor = vec4(color, alpha);
+    if (uDebug == 1) fragColor = vec4(vec3(dot(n, L) * 0.5 + 0.5), 1.0);
+    else if (uDebug == 2) fragColor = vec4(vec3(uSelfShadow == 1 ? shadowFactor() : 1.0), 1.0);
+    else if (uDebug == 3) fragColor = vec4(n * 0.5 + 0.5, 1.0);
 }"""
 
     /** Outline: back faces pushed out along the screen-space normal by a constant number of pixels. */

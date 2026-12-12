@@ -62,7 +62,7 @@ class StageViewModel(app: Application) : AndroidViewModel(app) {
         refreshLibrary()
         stage.audioClock = { audio.clockFrame() }
         audio.onComplete = {
-            synchronized(stage) {
+            stage.locked {
                 if (stage.settings.loop) { stage.seek(0f); audio.play(0f, stage.settings.speed) } else stage.playing = false
             }
         }
@@ -107,7 +107,7 @@ class StageViewModel(app: Application) : AndroidViewModel(app) {
         val base = item.file.parentFile ?: item.packageDir
         val texFiles = model.textures.map { resolver.resolve(it, base) }
         val sm = StageModel(Stage.nextId(), item.file, model, texFiles)
-        synchronized(stage) {
+        stage.locked {
             stage.models.add(sm)
             stage.physicsDirty = true
         }
@@ -122,11 +122,11 @@ class StageViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeModel(id: Long) {
-        synchronized(stage) {
+        stage.locked {
             val m = stage.models.firstOrNull { it.id == id } ?: return
             stage.models.remove(m)
             val gpu = m.gpu; m.gpu = null
-            glView?.queueEvent { gpu?.release(); synchronized(stage) { m.release() } } ?: m.release()
+            glView?.queueEvent { gpu?.release(); stage.locked { m.release() } } ?: m.release()
         }
         textureJobs.remove(id)?.cancel()
         renderer.invalidateOverlay()
@@ -136,21 +136,21 @@ class StageViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setActive(id: Long) { _active.value = id; publishMorphs() }
 
-    fun toggleVisible(id: Long) { synchronized(stage) { stage.models.firstOrNull { it.id == id }?.let { it.visible = !it.visible } }; publishModels() }
+    fun toggleVisible(id: Long) { stage.locked { stage.models.firstOrNull { it.id == id }?.let { it.visible = !it.visible } }; publishModels() }
 
     /** Applies a VMD/VPD: camera motions go to the camera, the rest to the selected model. */
     fun applyMotion(item: LibraryItem) = runBusy("Carregando ${item.title}…") {
         val motion: MmdMotion = MmdLoader.loadMotion(item.file.readBytes())
         val isCamera = !motion.hasModelMotion && (motion.camera.isNotEmpty() || motion.light.isNotEmpty())
         if (isCamera) {
-            synchronized(stage) { stage.cameraMotion = motion; stage.cameraMotionName = item.title; stage.settings.useMotionCamera = true }
+            stage.locked { stage.cameraMotion = motion; stage.cameraMotionName = item.title; stage.settings.useMotionCamera = true }
             _camera.value = item.title
             "Câmera/luz: ${item.title} (${motion.camera.size} chaves de câmera, ${motion.light.size} de luz)"
         } else {
-            val target = synchronized(stage) { stage.models.firstOrNull { it.id == _active.value } ?: stage.models.firstOrNull() }
+            val target = stage.locked { stage.models.firstOrNull { it.id == _active.value } ?: stage.models.firstOrNull() }
                 ?: return@runBusy "Coloque um modelo no palco antes de aplicar um movimento"
             val bind = MotionBinding(target.model, motion)
-            synchronized(stage) {
+            stage.locked {
                 target.motion = bind; target.motionName = item.title
                 if (motion.camera.isNotEmpty() && stage.cameraMotion == null) { stage.cameraMotion = motion; stage.cameraMotionName = item.title; _camera.value = item.title }
                 stage.seek(0f)
@@ -162,8 +162,8 @@ class StageViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clearMotion(id: Long) { synchronized(stage) { stage.models.firstOrNull { it.id == id }?.let { it.motion = null; it.motionName = null }; stage.physicsDirty = true }; publishModels(); publishMorphs() }
-    fun clearCamera() { synchronized(stage) { stage.cameraMotion = null; stage.cameraMotionName = null }; _camera.value = null }
+    fun clearMotion(id: Long) { stage.locked { stage.models.firstOrNull { it.id == id }?.let { it.motion = null; it.motionName = null }; stage.physicsDirty = true }; publishModels(); publishMorphs() }
+    fun clearCamera() { stage.locked { stage.cameraMotion = null; stage.cameraMotionName = null }; _camera.value = null }
 
     fun setAudio(item: LibraryItem) = runBusy("Carregando áudio…") {
         withContext(Dispatchers.Main) { pause(); audio.load(item.file) }
@@ -175,41 +175,41 @@ class StageViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- transport
 
     fun play() {
-        synchronized(stage) {
+        stage.locked {
             if (stage.frame >= stage.maxFrame && stage.maxFrame > 0) stage.seek(0f)
             stage.playing = true
             audio.play(stage.frame, stage.settings.speed)
         }
         glView?.requestRender()
     }
-    fun pause() { synchronized(stage) { stage.playing = false }; audio.pause(); glView?.requestRender() }
+    fun pause() { stage.locked { stage.playing = false }; audio.pause(); glView?.requestRender() }
     fun togglePlay() = if (stage.playing) pause() else play()
     fun seek(frame: Float) {
-        synchronized(stage) { stage.seek(frame); if (stage.playing) audio.play(stage.frame, stage.settings.speed) else audio.seek(stage.frame) }
+        stage.locked { stage.seek(frame); if (stage.playing) audio.play(stage.frame, stage.settings.speed) else audio.seek(stage.frame) }
         glView?.requestRender()
     }
     fun step(frames: Int) { pause(); seek((stage.frame.toInt() + frames).toFloat()) }
     fun setSpeed(s: Float) { stage.settings.speed = s; if (stage.playing) audio.play(stage.frame, s) }
-    fun resetPhysics() { synchronized(stage) { stage.physicsDirty = true }; glView?.requestRender() }
+    fun resetPhysics() { stage.locked { stage.physicsDirty = true }; glView?.requestRender() }
     fun requestRender() { glView?.requestRender() }
 
     // ---------------------------------------------------------------- morphs
 
     fun publishMorphs() {
-        val m = synchronized(stage) { stage.models.firstOrNull { it.id == _active.value } }
+        val m = stage.locked { stage.models.firstOrNull { it.id == _active.value } }
         _morphs.value = m?.model?.morphs?.mapIndexed { i, mo -> MorphUi(i, mo.name, mo.panel.ordinal, m.motion?.hasMorphTrack(i) == true, m.manualMorphs[i]) } ?: emptyList()
     }
 
     fun setMorph(index: Int, value: Float) {
-        synchronized(stage) { stage.models.firstOrNull { it.id == _active.value }?.manualMorphs?.set(index, value) }
+        stage.locked { stage.models.firstOrNull { it.id == _active.value }?.manualMorphs?.set(index, value) }
         _morphs.value = _morphs.value.map { if (it.index == index) it.copy(value = value) else it }
         glView?.requestRender()
     }
 
-    fun resetMorphs() { synchronized(stage) { stage.models.firstOrNull { it.id == _active.value }?.manualMorphs?.fill(0f) }; publishMorphs() }
+    fun resetMorphs() { stage.locked { stage.models.firstOrNull { it.id == _active.value }?.manualMorphs?.fill(0f) }; publishMorphs() }
 
     private fun publishModels() {
-        _models.value = synchronized(stage) {
+        _models.value = stage.locked {
             stage.models.map { m ->
                 val md = m.model
                 ModelUi(m.id, md.name, md.comment, md.format, m.motionName, md.vertexCount, md.indices.size / 3, md.materials.size, md.bones.size, md.morphs.size,
@@ -241,7 +241,7 @@ class StageViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         audio.release()
-        synchronized(stage) { stage.models.forEach { it.release() }; stage.models.clear() }
+        stage.locked { stage.models.forEach { it.release() }; stage.models.clear() }
     }
 
     fun itemsOf(kind: ItemKind) = _items.value.filter { it.kind == kind }

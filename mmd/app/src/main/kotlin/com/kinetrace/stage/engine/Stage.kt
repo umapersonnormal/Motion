@@ -61,6 +61,10 @@ class StageSettings {
  * second, as in MMD). Owned by the GL thread; the UI talks to it through [StageController].
  */
 class Stage {
+    /** Fair lock: the GL thread takes it for every frame, the UI and loaders must still get their turn. */
+    val lock = java.util.concurrent.locks.ReentrantLock(true)
+    inline fun <T> locked(block: () -> T): T { lock.lock(); try { return block() } finally { lock.unlock() } }
+
     val settings = StageSettings()
     val models = ArrayList<StageModel>()
     var cameraMotion: MmdMotion? = null
