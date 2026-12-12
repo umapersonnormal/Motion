@@ -88,7 +88,7 @@ vídeo ─► MediaCodec (YUV→RGB, rotação, escala, amostragem de fps)
 
 ## Instalação rápida
 
-O APK pronto está em [`dist/KineTrace-Mocap-1.0.2.apk`](dist/KineTrace-Mocap-1.0.2.apk) (Android 9+,
+O APK pronto está em [`dist/KineTrace-Mocap-1.0.1.apk`](dist/KineTrace-Mocap-1.0.1.apk) (Android 9+,
 ARM 64/32 bits, 68 MB). Copie para o celular e abra (permita "instalar apps desconhecidos" para o
 gerenciador de arquivos). Ele foi assinado com uma chave gerada para este build; para publicar na Play
 Store, gere a sua própria chave (veja `keystore/README.md`) e recompile.

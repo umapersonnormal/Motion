@@ -246,11 +246,7 @@ class AnimationViewModel(private val kt: KineTraceApp, val projectId: String, va
                     val dir = File(kt.cacheDir, "exports").apply { mkdirs() }
                     dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000) it.delete() }
                     val base = (project?.name ?: "captura").replace(Regex("[^A-Za-z0-9_-]"), "_").take(40)
-                    // Unique, timestamped name: if a file with the same name already exists in the destination
-                    // folder, Android appends " (1)" AFTER the extension ("x.fbx (1)"), which other apps
-                    // (e.g. Prisma 3D) then reject as an unknown file type.
-                    val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-                    val f = File(dir, "${base.trimEnd('_')}_$stamp.${format.extension}")
+                    val f = File(dir, "${base}.${format.extension}")
                     f.outputStream().buffered().use { ExportEngine.export(src, format, it, s.glbIncludeMesh, if (s.bvhCentimeters) 100.0 else 1.0) }
                     ExportResult(f, format, f.length())
                 }
