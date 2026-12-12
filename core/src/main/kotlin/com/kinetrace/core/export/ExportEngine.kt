@@ -7,7 +7,7 @@ import java.io.OutputStreamWriter
 enum class ExportFormat(val extension: String, val mimeType: String, val label: String) {
     BVH("bvh", "application/octet-stream", "BVH (Blender, MotionBuilder, Unity, Unreal)"),
     GLB("glb", "model/gltf-binary", "GLB / glTF 2.0 com animação"),
-    FBX("fbx", "application/octet-stream", "FBX 7.4 binário (esqueleto + animação)"),
+    FBX("fbx", "application/octet-stream", "FBX 7.4 binário (esqueleto + manequim + animação)"),
     CSV("csv", "text/csv", "CSV (coordenadas das articulações)"),
     JSON("json", "application/json", "JSON (dados completos do esqueleto)")
 }
@@ -21,7 +21,7 @@ object ExportEngine {
         when (format) {
             ExportFormat.BVH -> OutputStreamWriter(out, Charsets.UTF_8).let { BvhExporter.write(clip, it, BvhExporter.Options(unitScale = bvhUnitScale)); it.flush() }
             ExportFormat.GLB -> GltfExporter.writeGlb(clip, out, GltfExporter.Options(includeMesh = glbIncludeMesh))
-            ExportFormat.FBX -> FbxExporter.write(clip, out)
+            ExportFormat.FBX -> FbxExporter.write(clip, out, includeMesh = glbIncludeMesh)
             ExportFormat.CSV -> OutputStreamWriter(out, Charsets.UTF_8).let { CsvExporter.write(clip, it); it.flush() }
             ExportFormat.JSON -> OutputStreamWriter(out, Charsets.UTF_8).let { JsonExporter.write(clip, it); it.flush() }
         }

@@ -131,8 +131,16 @@ class ExportTest {
         // footer magic at the end
         val magic = bytes.copyOfRange(bytes.size - 16, bytes.size)
         assertEquals(0xf8.toByte(), magic[0]); assertEquals(0x0b.toByte(), magic[15])
-        // joint names are present
+        // every object record must open a child scope (strict readers such as Assimp/Autodesk SDK drop the
+        // animation layer otherwise): the AnimationLayer record's end offset must lie past its properties
         val text = String(bytes, Charsets.ISO_8859_1)
+        val layerAt = text.indexOf("BaseLayer\u0000\u0001AnimLayer")
+        assertTrue(layerAt > 0)
+        // skinned mannequin is embedded like a Mixamo-style character (mesh + skin + clusters + bind pose)
+        for (tag in listOf("Mannequin\u0000\u0001Geometry", "Skin", "Cluster", "BindPose", "PolygonVertexIndex", "TransformLink"))
+            assertTrue("FBX contains $tag", text.contains(tag))
+        val noMesh = ByteArrayOutputStream(); ExportEngine.export(clip, ExportFormat.FBX, noMesh, glbIncludeMesh = false)
+        assertTrue(!String(noMesh.toByteArray(), Charsets.ISO_8859_1).contains("Cluster"))
         for (j in 0 until clip.jointCount) assertTrue(text.contains(clip.skeleton.name(j) + "\u0000\u0001Model"))
     }
 

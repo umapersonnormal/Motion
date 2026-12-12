@@ -118,7 +118,7 @@ object FbxExporter {
     private val FOOT_MAGIC = byteArrayOf(0xf8.toByte(), 0x5a, 0x8c.toByte(), 0x6a, 0xde.toByte(), 0xf5.toByte(), 0xd9.toByte(), 0x7e,
         0xec.toByte(), 0xe9.toByte(), 0x0c, 0xe3.toByte(), 0x75, 0x8f.toByte(), 0x29, 0x0b)
 
-    fun write(clip: MotionClip, output: OutputStream, takeName: String = "KineTraceCapture") {
+    fun write(clip: MotionClip, output: OutputStream, takeName: String = "KineTraceCapture", includeMesh: Boolean = true) {
         val sk = clip.skeleton
         val J = sk.size
         val n = clip.frameCount
@@ -190,7 +190,7 @@ object FbxExporter {
             val mid = id(); val aid = id()
             modelIds[j] = mid
             val o = sk.restOffsets[j] * cm
-            val r0 = clip.rotation(0, j).toEulerXYZ()
+            val r0 = Triple(0.0, 0.0, 0.0) // rest/bind orientation = T-pose; the animation curves drive the motion
             objects.node("NodeAttribute", aid, nameClass(sk.name(j), "NodeAttribute"), "LimbNode") {
                 p70(arrayOf("Size", "double", "Number", "", 3.0))
                 node("TypeFlags", "Skeleton")
@@ -210,6 +210,82 @@ object FbxExporter {
             oo(mid, if (parent < 0) rootModel else modelIds[parent])
         }
 
+        // Skinned mannequin mesh (same geometry as the GLB): rigid one-bone-per-vertex skin, bind pose = T-pose.
+        var meshObjects = 0
+        if (includeMesh) {
+            val m = MannequinMesh.build(sk)
+            val rest = sk.restPositions()
+            val geomId = id(); val meshModelId = id(); val matId = id(); val skinId = id(); val poseId = id()
+            val verts = DoubleArray(m.vertexCount * 3) { m.positions[it] * cm }
+            val polys = IntArray(m.indices.size) { i -> if (i % 3 == 2) -(m.indices[i] + 1) else m.indices[i] }
+            val normals = DoubleArray(m.vertexCount * 3) { m.normals[it].toDouble() }
+            objects.node("Geometry", geomId, nameClass("Mannequin", "Geometry"), "Mesh") {
+                p70()
+                node("GeometryVersion", 124)
+                node("Vertices", verts)
+                node("PolygonVertexIndex", polys)
+                node("LayerElementNormal", 0) {
+                    node("Version", 101); node("Name", "")
+                    node("MappingInformationType", "ByVertice"); node("ReferenceInformationType", "Direct")
+                    node("Normals", normals)
+                }
+                node("LayerElementMaterial", 0) {
+                    node("Version", 101); node("Name", "")
+                    node("MappingInformationType", "AllSame"); node("ReferenceInformationType", "IndexToDirect")
+                    node("Materials", intArrayOf(0))
+                }
+                node("Layer", 0) {
+                    node("Version", 100)
+                    node("LayerElement") { node("Type", "LayerElementNormal"); node("TypedIndex", 0) }
+                    node("LayerElement") { node("Type", "LayerElementMaterial"); node("TypedIndex", 0) }
+                }
+            }
+            objects.node("Model", meshModelId, nameClass("Mannequin", "Model"), "Mesh") {
+                node("Version", 232)
+                p70(arrayOf("DefaultAttributeIndex", "int", "Integer", "", 0), arrayOf("InheritType", "enum", "", "", 1))
+                node("Shading", true); node("Culling", "CullingOff")
+            }
+            objects.node("Material", matId, nameClass("Mannequin", "Material"), "") {
+                node("Version", 102); node("ShadingModel", "phong"); node("MultiLayer", 0)
+                p70(
+                    arrayOf("DiffuseColor", "Color", "", "A", 0.62, 0.66, 0.72),
+                    arrayOf("SpecularColor", "Color", "", "A", 0.2, 0.2, 0.2),
+                    arrayOf("Shininess", "double", "Number", "", 20.0)
+                )
+            }
+            objects.node("Deformer", skinId, nameClass("", "Deformer"), "Skin") {
+                node("Version", 101); node("Link_DeformAcuracy", 50.0)
+            }
+            fun translation(x: Double, y: Double, z: Double) = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, z, 1.0)
+            oo(geomId, meshModelId); oo(meshModelId, 0L); oo(matId, meshModelId); oo(skinId, geomId)
+            meshObjects = 1
+            for (j in 0 until J) {
+                val idx = (0 until m.vertexCount).filter { m.joints[it] == j }.toIntArray()
+                if (idx.isEmpty()) continue
+                val cid = id()
+                val p = rest[j] * cm
+                objects.node("Deformer", cid, nameClass("", "SubDeformer"), "Cluster") {
+                    node("Version", 100)
+                    node("UserData", "", "")
+                    node("Indexes", idx)
+                    node("Weights", DoubleArray(idx.size) { 1.0 })
+                    node("Transform", translation(-p.x, -p.y, -p.z))   // mesh relative to the bone at bind time
+                    node("TransformLink", translation(p.x, p.y, p.z))  // bone global matrix at bind time
+                }
+                oo(cid, skinId); oo(modelIds[j], cid)
+                meshObjects++
+            }
+            objects.node("Pose", poseId, nameClass("BindPose", "Pose"), "BindPose") {
+                node("Type", "BindPose"); node("Version", 100); node("NbPoseNodes", J + 1)
+                node("PoseNode") { node("Node", meshModelId); node("Matrix", translation(0.0, 0.0, 0.0)) }
+                for (j in 0 until J) {
+                    val p = rest[j] * cm
+                    node("PoseNode") { node("Node", modelIds[j]); node("Matrix", translation(p.x, p.y, p.z)) }
+                }
+            }
+        }
+        val clusterCount = (meshObjects - 1).coerceAtLeast(0)
+
         // Animation
         val stackId = id(); val layerId = id()
         objects.node("AnimationStack", stackId, nameClass(takeName, "AnimStack"), "") {
@@ -218,7 +294,8 @@ object FbxExporter {
                 arrayOf("ReferenceStart", "KTime", "Time", "", 0L), arrayOf("ReferenceStop", "KTime", "Time", "", stopTime)
             )
         }
-        objects.node("AnimationLayer", layerId, nameClass("BaseLayer", "AnimLayer"), "")
+        // Strict readers (Autodesk SDK, Assimp) require every object record to have a child scope.
+        objects.node("AnimationLayer", layerId, nameClass("BaseLayer", "AnimLayer"), "") { p70() }
         oo(layerId, stackId)
         val keyTimes = LongArray(n) { (it * KTIME_PER_SECOND / clip.fps).toLong() }
 
@@ -267,7 +344,9 @@ object FbxExporter {
 
         val defs = Node("Definitions").apply {
             node("Version", 100)
-            val counts = listOf("GlobalSettings" to 1, "Model" to J + 1, "NodeAttribute" to J + 1,
+            val counts = listOf("GlobalSettings" to 1, "Model" to J + 1 + (if (includeMesh) 1 else 0), "NodeAttribute" to J + 1,
+                "Geometry" to (if (includeMesh) 1 else 0), "Material" to (if (includeMesh) 1 else 0),
+                "Deformer" to (if (includeMesh) 1 + clusterCount else 0), "Pose" to (if (includeMesh) 1 else 0),
                 "AnimationStack" to 1, "AnimationLayer" to 1,
                 "AnimationCurveNode" to (if (n > 0) J + 1 else 0), "AnimationCurve" to (if (n > 0) 3 * (J + 1) else 0))
             node("Count", counts.sumOf { it.second })

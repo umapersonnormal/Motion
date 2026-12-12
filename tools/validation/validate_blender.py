@@ -59,6 +59,35 @@ def measure(arm, frame_of):
     return sum(errs) / len(errs), worst, len(sample)
 
 
+def skin_check(arm):
+    """Deformed mesh must follow the bones: centroid of each limb's vertex group stays near its joint."""
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and any(m.type == 'ARMATURE' for m in o.modifiers)]
+    if not meshes:
+        return None
+    sc = bpy.context.scene
+    worst = 0.0
+    for f in list(range(0, n, max(1, n // 10))):
+        sc.frame_set(f + 1)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for ob in meshes:
+            ev = ob.evaluated_get(dg)
+            me = ev.to_mesh()
+            for name in ("LeftHand", "RightHand", "LeftFoot", "RightFoot", "Head", "LeftLeg", "RightForeArm"):
+                vg = ob.vertex_groups.get(name)
+                if vg is None:
+                    continue
+                pts = [ev.matrix_world @ me.vertices[v.index].co for v in ob.data.vertices if any(g.group == vg.index and g.weight > 0.5 for g in v.groups)]
+                if not pts:
+                    continue
+                c = sum(pts, Vector()) / len(pts)
+                j = names.index(name)
+                # centroid of a capsule spanning joint -> child lies within ~0.25 m of the joint
+                d = math.dist(to_ours(c), frames[f]["positions"][j])
+                worst = max(worst, d)
+            ev.to_mesh_clear()
+    return worst
+
+
 results = {}
 ok = True
 
@@ -82,7 +111,7 @@ for off in (0.0, 1.0):
     if best is None or e[0] < best[0]:
         best = e
 act = arm.animation_data.action if arm.animation_data else None
-results["glb"] = dict(bones=len(arm.data.bones), meshes=len(meshes),
+results["glb"] = dict(bones=len(arm.data.bones), meshes=len(meshes), skin_worst_m=round(skin_check(arm) or -1, 3),
                       skinned=bool(meshes and any(m.type == 'ARMATURE' for m in meshes[0].modifiers)),
                       frame_range=tuple(act.frame_range) if act else None, err=best)
 
@@ -96,7 +125,11 @@ for off in (0.0, 1.0):
     if best is None or e[0] < best[0]:
         best = e
 act = arm.animation_data.action if arm.animation_data else None
-results["fbx"] = dict(bones=len(arm.data.bones), frame_range=tuple(act.frame_range) if act else None, err=best)
+sw = skin_check(arm)
+results["fbx"] = dict(bones=len(arm.data.bones), skinned_mesh=sw is not None, skin_worst_m=round(sw, 3) if sw is not None else None,
+                      frame_range=tuple(act.frame_range) if act else None, err=best)
+if sw is None or sw > 0.3:
+    ok = False
 
 for k, r in results.items():
     mean, worst, samples = r["err"]

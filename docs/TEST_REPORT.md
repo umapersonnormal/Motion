@@ -1,4 +1,4 @@
-# Relatório de testes — KineTrace Mocap 1.0.0
+# Relatório de testes — KineTrace Mocap 1.0.1
 
 Data: 2026-12-11. Todos os resultados abaixo foram obtidos executando de fato os testes
 (nenhum resultado é estimado). Ambientes:
@@ -89,6 +89,22 @@ Blender 5.3 (importadores oficiais) — posição de cada osso comparada ao JSON
 [OK] people-detection.bvh 52 ossos, 538 quadros @12 fps  máx 0,017 cm
 [OK] people-detection.glb / .fbx          máx 0,001 cm
 ```
+### 1.0.1 — correção do FBX sem animação em leitores estritos
+
+Relato do usuário: ao importar o FBX/BVH no **Prisma 3D** (Android), a animação não vinha. Reproduzido com
+o **Assimp** (biblioteca de importação usada por muitos apps 3D): o FBX 1.0.0 era lido com
+`Animations: 0` e o erro `FBX-Parser … expected compound scope` / `failed to read source object for
+AnimationLayer->AnimationStack link`. Causa: o registro `AnimationLayer` era gravado sem bloco de filhos;
+o Blender tolera, leitores estritos descartam a camada e toda a animação. Correções:
+1. todo objeto do FBX passa a ter bloco de filhos (`AnimationLayer` com `Properties70`);
+2. o FBX passa a incluir o **manequim com pele** (Geometry + Skin + 52 Clusters + BindPose, pose de
+   ligação em T), como personagens do Mixamo — apps que aplicam animação só a modelos com pele mostram o
+   corpo animado.
+
+Resultado (`tools/validation/validate_assimp.sh`): FBX, GLB e BVH → `Animations: 1`, 52 canais; FBX com
+malha e ossos de pele. Blender: ossos idênticos à referência (≤ 0,001 cm) e malha deformando junto
+(renderizações de quadros diferentes conferidas). O Prisma 3D em si não pôde ser instalado neste ambiente.
+
 BVH relido pelo parser próprio: erro máximo 0,17 mm. Unity/Unreal não puderam ser executados neste
 ambiente; GLB e BVH seguem especificações abertas validadas acima; o FBX foi validado no Blender.
 
@@ -127,9 +143,9 @@ e o teste foi corrigido (rolagem até o botão e "voltar" real); a reexecução 
 
 ## 8. Build de lançamento
 
-`dist/KineTrace-Mocap-1.0.0.apk` — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
+`dist/KineTrace-Mocap-1.0.1.apk` (versionCode 2) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
 minSdk 28 (Android 9), targetSdk 35, ABIs arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
-SHA-256 `0ed51190a09c286b5e86bc87cc0683011552cf10720747415218bc4a1a9ba47b`.
+SHA-256 `e6c2f02287df2efe9efcf703a6759a97f7b5e6ca8aba6b096ee57692b24a4b61` (mesma chave de assinatura da 1.0.0, instala por cima).
 
 Teste da build minificada (variante idêntica com a biblioteca x86_64 adicionada para o emulador):
 1. primeira execução **travou** ao criar o Pose Landmarker: `NoClassDefFoundError

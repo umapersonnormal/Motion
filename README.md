@@ -88,7 +88,7 @@ vídeo ─► MediaCodec (YUV→RGB, rotação, escala, amostragem de fps)
 
 ## Instalação rápida
 
-O APK pronto está em [`dist/KineTrace-Mocap-1.0.0.apk`](dist/KineTrace-Mocap-1.0.0.apk) (Android 9+,
+O APK pronto está em [`dist/KineTrace-Mocap-1.0.1.apk`](dist/KineTrace-Mocap-1.0.1.apk) (Android 9+,
 ARM 64/32 bits, 68 MB). Copie para o celular e abra (permita "instalar apps desconhecidos" para o
 gerenciador de arquivos). Ele foi assinado com uma chave gerada para este build; para publicar na Play
 Store, gere a sua própria chave (veja `keystore/README.md`) e recompile.
@@ -129,6 +129,7 @@ Validação externa dos arquivos exportados (opcional):
 ./gradlew :mocap-core:test            # gera core/build/export-samples/*
 npm install gltf-validator && node tools/validation/validate_gltf.mjs core/build/export-samples/*.glb
 pip install bpy && python tools/validation/validate_blender.py core/build/export-samples warrior
+tools/validation/validate_assimp.sh core/build/export-samples/*.fbx   # requer o comando assimp
 ```
 
 ---
@@ -155,7 +156,7 @@ repouso em **T**. Nomes de ossos no padrão `Hips/Spine/LeftUpLeg/LeftHandIndex1
 - Dedos dependem da resolução das mãos no vídeo; mãos pequenas/borradas/ocultas recebem pose neutra
   mantida e são marcadas como inferidas.
 - Oclusões longas são preenchidas pela estimativa do próprio modelo e sinalizadas.
-- O FBX foi validado no Blender; o SDK da Autodesk (Unity/Unreal) não pôde ser testado aqui. Se algum
+- O FBX (com manequim com pele, no padrão Mixamo) foi validado no Blender e no Assimp; o SDK da Autodesk (Unity/Unreal) e o Prisma 3D não puderam ser testados aqui. Se algum
   programa rejeitar o FBX, use GLB ou BVH, que são formatos abertos e validados.
 - Emulador x86 sem GPU: a análise funciona, mas é muito lenta (CPU emulada); em aparelhos reais com
   GPU (ex.: Galaxy S24 FE) o modelo Heavy roda em tempo próximo ao real.

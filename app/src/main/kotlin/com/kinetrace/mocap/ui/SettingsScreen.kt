@@ -81,7 +81,7 @@ fun SettingsScreen(vm: AppViewModel) {
             }
             SectionCard("Exportação") {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("BVH em centímetros (senão metros)", Modifier.weight(1f)); Switch(s.bvhCentimeters, { v -> upd { it.copy(bvhCentimeters = v) } }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("GLB com malha do manequim", Modifier.weight(1f)); Switch(s.glbIncludeMesh, { v -> upd { it.copy(glbIncludeMesh = v) } }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("GLB/FBX com o manequim (malha com pele)", Modifier.weight(1f)); Switch(s.glbIncludeMesh, { v -> upd { it.copy(glbIncludeMesh = v) } }) }
             }
             SectionCard("Sobre") {
                 StatRow("Versão", BuildConfig.VERSION_NAME)
