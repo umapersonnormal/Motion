@@ -41,7 +41,9 @@ class SyntheticScene(
     val pixelNoise: Double = 0.0,
     val seed: Long = 7,
     /** amplitude (m) of the path's motion in depth; 0 = straight line across the view */
-    val depthAmplitude: Double = 0.8
+    val depthAmplitude: Double = 0.8,
+    /** Dancing in place: both feet stay planted, the hips sway sideways (no walking). */
+    val inPlace: Boolean = false
 ) {
     val proportions = BodyProportions(
         torso = 0.50, shoulderWidth = 0.36, hipWidth = 0.20, upperArm = 0.29, forearm = 0.26,
@@ -56,7 +58,7 @@ class SyntheticScene(
     val cameraRot: Quat = Quat.axisAngle(Vec3.UNIT_X, Math.toRadians(cameraPitchDeg))
     val gtClip: MotionClip = MotionClip(skeleton, fps, frames)
 
-    private fun pathPos(t: Double) = Vec3(-1.2 + 0.7 * t, 0.0, depthAmplitude * sin(0.8 * t))
+    private fun pathPos(t: Double) = if (inPlace) Vec3(0.0, 0.0, 0.3) else Vec3(-1.2 + 0.7 * t, 0.0, depthAmplitude * sin(0.8 * t))
     private fun heading(t: Double): Double {
         val d = pathPos(t + 0.01) - pathPos(t - 0.01)
         return kotlin.math.atan2(d.x, d.z) // yaw so that +Z (character forward) aligns with the path
@@ -77,6 +79,7 @@ class SyntheticScene(
             val lateral = Vec3(kotlin.math.cos(yaw), 0.0, -kotlin.math.sin(yaw)) * (if (left) 0.1 else -0.1)
             return Vec3(p.x + lateral.x, ankleHeight, p.z + lateral.z)
         }
+        if (inPlace) return print(0.0) to true
         return if (ph < stance) print(k) to true else {
             val u = (ph - stance) / (1 - stance)
             val s = u * u * (3 - 2 * u)
@@ -95,7 +98,9 @@ class SyntheticScene(
             val ph = 2 * PI * t / 1.1
             val p = pathPos(t)
             val hipY = skeleton.restOffsets[H.HIPS].y - 0.04 + 0.015 * sin(2 * ph)
-            gtClip.setRoot(f, Vec3(p.x, hipY, p.z))
+            // dancing in place: hips sway sideways and dip, the feet stay where they are
+            val sway = if (inPlace) 0.06 * sin(1.7 * t) else 0.0
+            gtClip.setRoot(f, Vec3(p.x + sway, hipY - (if (inPlace) 0.02 * (1 - kotlin.math.cos(3.4 * t)) else 0.0), p.z))
             val yaw = Quat.axisAngle(Vec3.UNIT_Y, heading(t))
             gtClip.setRotation(f, H.HIPS, yaw * Quat.axisAngle(Vec3.UNIT_X, Math.toRadians(4.0)))
             gtClip.setRotation(f, H.SPINE1, Quat.axisAngle(Vec3.UNIT_Y, Math.toRadians(8 * sin(ph))))

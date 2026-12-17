@@ -16,7 +16,9 @@ object FootContactDetector {
         val heightThreshold: Double = 0.07,
         val speedThreshold: Double = 0.5,
         val minContactSeconds: Double = 0.08,
-        val maxGapSeconds: Double = 0.07
+        val maxGapSeconds: Double = 0.07,
+        /** A foot whose sole is higher than this above the floor (y = 0) is never in contact. */
+        val maxAboveFloor: Double = 0.15
     )
 
     class FootTracks(val ankle: Array<Array<Vec3>>, val toe: Array<Array<Vec3>>)
@@ -77,9 +79,16 @@ object FootContactDetector {
             val o = 1 - s
             val raw = BooleanArray(n) { f ->
                 if (!conf[s][f] || localFloor[f].isNaN()) return@BooleanArray false
-                val near = low[s][f] - localFloor[f] < params.heightThreshold
+                // near the local floor, and never far above the floor itself (at the edges of the clip the local
+                // floor can be made only of jump frames)
+                val above = low[s][f] - localFloor[f]
+                if (low[s][f] >= params.maxAboveFloor) return@BooleanArray false
+                val near = above < params.heightThreshold
                 val slow = speed[s][f] < params.speedThreshold || speed[s][f] < 0.45 * speed[o][f]
-                near && slow
+                // walking: the supporting foot is unmistakable by speed even when depth errors leave it a few
+                // centimetres above the swinging one
+                val clearlySupporting = speed[s][f] < 0.4 * speed[o][f] && speed[o][f] > 0.6 && above < 0.15
+                (near && slow) || clearlySupporting
             }
             val cleaned = SignalOps.cleanBinary(
                 raw, max(1, (params.maxGapSeconds * clip.fps).roundToInt()), max(2, (params.minContactSeconds * clip.fps).roundToInt())
@@ -110,50 +119,53 @@ object FootContactDetector {
 }
 
 /**
- * Foot locking: removes foot sliding during detected ground contacts.
- *  1. Root stabilisation - while feet are planted, the root is shifted horizontally so planted feet stay
- *     at their anchor; the correction leaks slowly back to the measured trajectory to avoid drift.
- *  2. Leg IK - remaining error is removed by analytic two-bone IK on each planted leg, with
- *     smooth blend-in/out around each contact so there are no pops.
+ * Foot locking and grounding: the character stands on the floor instead of sliding or floating.
+ *  1. Horizontal anchoring - where a foot lands it stays: while feet are planted, the root is shifted so the
+ *     planted feet keep their landing point (fully, no leak back to the measured path). The hips can still sway
+ *     over the feet; what goes is the whole body drifting, which monocular depth estimates produce. When no foot
+ *     touches the floor the correction is simply carried over, so steps and jumps keep their length.
+ *  2. Vertical grounding - while a foot is planted, the lowest planted sole is put on the floor (y = 0). A short
+ *     flight (a real jump or run phase) keeps its arc; a long stretch "without contact" is a detection miss, so
+ *     the lowest foot is put on the floor. Nothing is ever left below the floor.
+ *  3. Leg IK - remaining error is removed by analytic two-bone IK on each planted leg, with smooth blend-in/out
+ *     around each contact so there are no pops.
  */
 object FootLocker {
+    /** Longest flight (s) treated as a real jump; longer stretches without contact are detection misses. */
+    const val MAX_FLIGHT_SECONDS = 0.8
 
-    fun apply(clip: MotionClip, rootStabilization: Double = 0.8, blendSeconds: Double = 0.12) {
+    fun apply(clip: MotionClip, rootStabilization: Double = 1.0, blendSeconds: Double = 0.12, grounding: Boolean = true) {
         val n = clip.frameCount
         if (n < 3) return
         val H = HumanSkeleton
         val fps = clip.fps
-        // ---- 1. root stabilisation
+        // ---- 1. horizontal anchoring
         if (rootStabilization > 0) {
             val tracks = FootContactDetector.footTracks(clip)
-            val corrX = DoubleArray(n); val corrZ = DoubleArray(n)
-            var cx = 0.0; var cz = 0.0
+            val offX = DoubleArray(n); val offZ = DoubleArray(n)
+            var ox = 0.0; var oz = 0.0
             val anchor = arrayOfNulls<Vec3>(2)
-            val leak = 1.0 - 1.0 / (2.5 * fps)
             for (f in 0 until n) {
                 var sx = 0.0; var sz = 0.0; var k = 0
                 for (s in 0 until 2) {
-                    val c = clip.contact(f, s == 0)
-                    if (!c) { anchor[s] = null; continue }
+                    if (!clip.contact(f, s == 0)) { anchor[s] = null; continue }
                     val p = tracks.ankle[s][f]
-                    if (anchor[s] == null) anchor[s] = Vec3(p.x + cx, p.y, p.z + cz)
+                    if (anchor[s] == null) anchor[s] = Vec3(p.x + ox, p.y, p.z + oz)   // lands where it is now
                     val a = anchor[s]!!
                     sx += a.x - p.x; sz += a.z - p.z; k++
                 }
-                if (k > 0) {
-                    cx += 0.5 * (sx / k - cx); cz += 0.5 * (sz / k - cz)
-                } else {
-                    cx *= leak; cz *= leak
-                }
-                corrX[f] = cx * rootStabilization; corrZ[f] = cz * rootStabilization
+                if (k > 0) { ox = sx / k; oz = sz / k }
+                offX[f] = ox; offZ[f] = oz
             }
-            val sx = SignalOps.gaussian(corrX, 0.06 * fps)
-            val sz = SignalOps.gaussian(corrZ, 0.06 * fps)
+            val sx = SignalOps.gaussian(offX, 0.04 * fps)
+            val sz = SignalOps.gaussian(offZ, 0.04 * fps)
             for (f in 0 until n) {
                 val r = clip.root(f)
-                clip.setRoot(f, Vec3(r.x + sx[f], r.y, r.z + sz[f]))
+                clip.setRoot(f, Vec3(r.x + sx[f] * rootStabilization, r.y, r.z + sz[f] * rootStabilization))
             }
         }
+        // ---- 2. vertical grounding
+        if (grounding) ground(clip)
 
         // ---- 2. leg IK towards anchors
         val tracks = FootContactDetector.footTracks(clip)
@@ -195,5 +207,48 @@ object FootLocker {
                 clip.setRotation(f, jFoot, sol.midRotation.conjugate() * rot[jFoot])
             }
         }
+    }
+}
+
+/** Vertical part of [FootLocker]: planted soles on the floor, short flights kept, never below the floor. */
+internal fun ground(clip: MotionClip) {
+    val n = clip.frameCount
+    val fps = clip.fps
+    val t = FootContactDetector.footTracks(clip)
+    val sole = Array(2) { s -> DoubleArray(n) { GroundMetrics.soleY(t.ankle[s][it].y, t.toe[s][it].y) } }
+    val want = DoubleArray(n) { Double.NaN }
+    for (f in 0 until n) {
+        var m = Double.POSITIVE_INFINITY
+        for (s in 0 until 2) if (clip.contact(f, s == 0)) m = minOf(m, sole[s][f])
+        if (m.isFinite()) want[f] = -m
+    }
+    // stretches without any contact
+    val air = BooleanArray(n) { want[it].isNaN() }
+    val maxFlight = (FootLocker.MAX_FLIGHT_SECONDS * fps).roundToInt()
+    val flight = BooleanArray(n)
+    for (run in SignalOps.runs(air)) {
+        val before = run.first - 1; val after = run.last + 1
+        val hasBefore = before >= 0; val hasAfter = after < n
+        val real = run.count() <= maxFlight && (hasBefore || hasAfter)
+        if (real) for (f in run) flight[f] = true
+        for (f in run) want[f] = when {
+            // a jump / running flight: carry the correction across it, so its arc is kept; at the start or end
+            // of the clip the nearest contact's correction is held
+            real && hasBefore && hasAfter -> want[before] + (want[after] - want[before]) * (f - before).toDouble() / (after - before)
+            real && hasBefore -> want[before]
+            real -> want[after]
+            else -> -minOf(sole[0][f], sole[1][f])   // contact missed: the lowest foot stands on the floor
+        }
+    }
+    val sm = SignalOps.gaussian(want, 0.05 * fps)
+    for (f in 0 until n) {
+        val r = clip.root(f)
+        var dy = sm[f]
+        // never below the floor, and outside a real jump never above it (smoothing blurs the hand-over between
+        // planted and undetected stretches by a few centimetres)
+        val low = minOf(sole[0][f], sole[1][f]) + dy
+        if (low < -0.005) dy -= low
+        else if (!flight[f] && low > 0.01) dy -= low
+        clip.setRoot(f, Vec3(r.x, r.y + dy, r.z))
     }
 }

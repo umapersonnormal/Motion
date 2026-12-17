@@ -170,7 +170,7 @@ class Pose3DReconstructor(private val params: ReconstructionParams = Reconstruct
         var slideAfter = slideBefore
         if (params.footLocking && params.rootMotion) {
             progress.update("Travando os pés (foot locking + IK)", 0.86)
-            FootLocker.apply(clip, params.rootStabilization)
+            FootLocker.apply(clip, params.rootStabilization, grounding = params.grounding)
             slideAfter = FootContactDetector.slideMetric(clip)
         }
         progress.update("Analisando locomoção", 0.94)
