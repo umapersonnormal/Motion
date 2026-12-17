@@ -10,3 +10,6 @@ build/
 !/keystore/README.md
 /app/src/main/assets/models/
 /keystore/keystore.properties
+
+# third-party test videos used only locally (not redistributed)
+app/src/androidTest/assets/local/

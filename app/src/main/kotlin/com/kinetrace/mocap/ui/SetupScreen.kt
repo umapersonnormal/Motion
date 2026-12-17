@@ -61,6 +61,7 @@ fun SetupScreen(vm: AppViewModel, projectId: String) {
     var fps by remember { mutableStateOf(c.fps) }
     var quality by remember { mutableStateOf(vm.settings.value.quality) }
     var hands by remember { mutableStateOf(c.trackHands) }
+    var face by remember { mutableStateOf(c.trackFace) }
     var fov by remember { mutableFloatStateOf(c.fovDeg.toFloat()) }
     var smoothing by remember { mutableFloatStateOf(c.smoothing.toFloat()) }
     var footLock by remember { mutableStateOf(c.footLocking) }
@@ -135,6 +136,13 @@ fun SetupScreen(vm: AppViewModel, projectId: String) {
                     }
                     Switch(hands, { hands = it }, modifier = Modifier.testTag("hands_switch"))
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Rastrear rosto")
+                        Text("Olhos, piscadas, olhar, boca e sobrancelhas (Face Landmarker num recorte da cabeça)", color = Kt.TextDim, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(face, { face = it }, modifier = Modifier.testTag("face_switch"))
+                }
             }
             SectionCard("Reconstrução 3D") {
                 Text("Campo de visão horizontal da câmera: %.0f°".format(fov))
@@ -158,7 +166,7 @@ fun SetupScreen(vm: AppViewModel, projectId: String) {
                 vm.rename(projectId, name.ifBlank { project.name })
                 vm.updateConfig(projectId) {
                     it.copy(trimStartMs = trim.start.toLong(), trimEndMs = trim.endInclusive.toLong(), fps = fps, poseModel = vm.modelFor(quality),
-                        trackHands = hands, fovDeg = fov.toDouble(), smoothing = smoothing.toDouble(), footLocking = footLock, rootMotion = rootMotion)
+                        trackHands = hands, trackFace = face, fovDeg = fov.toDouble(), smoothing = smoothing.toDouble(), footLocking = footLock, rootMotion = rootMotion)
                 }
                 vm.startAnalysis(projectId)
             },

@@ -11,6 +11,7 @@ data class AnalysisConfig(
     val fps: Double = 30.0,
     val poseModel: String = "pose_landmarker_full.task",
     val trackHands: Boolean = true,
+    val trackFace: Boolean = true,
     val maxSide: Int = 960,
     val useGpu: Boolean = true,
     val fovDeg: Double = 69.0,
@@ -20,7 +21,7 @@ data class AnalysisConfig(
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("trimStartMs", trimStartMs); put("trimEndMs", trimEndMs); put("fps", fps); put("poseModel", poseModel)
-        put("trackHands", trackHands); put("maxSide", maxSide); put("useGpu", useGpu); put("fovDeg", fovDeg)
+        put("trackHands", trackHands); put("trackFace", trackFace); put("maxSide", maxSide); put("useGpu", useGpu); put("fovDeg", fovDeg)
         put("smoothing", smoothing); put("footLocking", footLocking); put("rootMotion", rootMotion)
     }
 
@@ -28,7 +29,7 @@ data class AnalysisConfig(
         fun fromJson(o: JSONObject?) = if (o == null) AnalysisConfig() else AnalysisConfig(
             trimStartMs = o.optLong("trimStartMs", 0), trimEndMs = o.optLong("trimEndMs", Long.MAX_VALUE),
             fps = o.optDouble("fps", 30.0), poseModel = o.optString("poseModel", "pose_landmarker_full.task"),
-            trackHands = o.optBoolean("trackHands", true), maxSide = o.optInt("maxSide", 960), useGpu = o.optBoolean("useGpu", true),
+            trackHands = o.optBoolean("trackHands", true), trackFace = o.optBoolean("trackFace", true), maxSide = o.optInt("maxSide", 960), useGpu = o.optBoolean("useGpu", true),
             fovDeg = o.optDouble("fovDeg", 69.0), smoothing = o.optDouble("smoothing", 0.8),
             footLocking = o.optBoolean("footLocking", true), rootMotion = o.optBoolean("rootMotion", true)
         )

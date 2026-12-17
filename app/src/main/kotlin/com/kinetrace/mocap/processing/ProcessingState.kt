@@ -24,6 +24,7 @@ data class ProcessingStatus(
     val framesTotal: Int = 0,
     val posesDetected: Int = 0,
     val handsDetected: Int = 0,
+    val facesDetected: Int = 0,
     val fpsProcessing: Float = 0f,
     val reconstructionStep: String = "",
     val accelerator: String = "",

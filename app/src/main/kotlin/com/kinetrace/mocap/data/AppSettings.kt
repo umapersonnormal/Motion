@@ -16,6 +16,7 @@ data class SettingsState(
     val acceleration: AccelerationMode = AccelerationMode.AUTO,
     val defaultFps: Int = 30,
     val trackHands: Boolean = true,
+    val trackFace: Boolean = true,
     val fovDeg: Float = 69f,
     val smoothing: Float = 0.8f,
     val footLocking: Boolean = true,
@@ -35,6 +36,7 @@ class AppSettings(context: Context) {
         acceleration = AccelerationMode.entries.getOrElse(prefs.getInt("accel", 0)) { AccelerationMode.AUTO },
         defaultFps = prefs.getInt("fps", 30),
         trackHands = prefs.getBoolean("hands", true),
+        trackFace = prefs.getBoolean("face", true),
         fovDeg = prefs.getFloat("fov", 69f),
         smoothing = prefs.getFloat("smoothing", 0.8f),
         footLocking = prefs.getBoolean("footLock", true),
@@ -47,7 +49,7 @@ class AppSettings(context: Context) {
         val s = transform(_state.value)
         prefs.edit {
             putInt("quality", s.quality.ordinal); putInt("accel", s.acceleration.ordinal); putInt("fps", s.defaultFps)
-            putBoolean("hands", s.trackHands); putFloat("fov", s.fovDeg); putFloat("smoothing", s.smoothing)
+            putBoolean("hands", s.trackHands); putBoolean("face", s.trackFace); putFloat("fov", s.fovDeg); putFloat("smoothing", s.smoothing)
             putBoolean("footLock", s.footLocking); putBoolean("rootMotion", s.rootMotion)
             putBoolean("bvhCm", s.bvhCentimeters); putBoolean("glbMesh", s.glbIncludeMesh)
         }

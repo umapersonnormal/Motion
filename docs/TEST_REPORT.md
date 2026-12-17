@@ -1,6 +1,6 @@
-# Relatório de testes — KineTrace Mocap 1.0.5
+# Relatório de testes — KineTrace Mocap 1.0.6
 
-Data: 2026-12-11. Todos os resultados abaixo foram obtidos executando de fato os testes
+Data: 2026-12-17 (1.0.6; seções anteriores de 2026-12-11). Todos os resultados abaixo foram obtidos executando de fato os testes
 (nenhum resultado é estimado). Ambientes:
 
 - **JVM** (motor `:mocap-core`): OpenJDK 21, Linux x86_64.
@@ -23,7 +23,7 @@ As capturas `.ktcap` desses vídeos foram geradas com **os mesmos modelos `.task
 ferramenta `tools/extract_capture.py` (mesma lógica de recorte das mãos do app) e ficam em
 `core/src/test/resources/fixtures/`.
 
-## 2. Motor (JVM) — `./gradlew :mocap-core:test` → **59 testes, 0 falhas**
+## 2. Motor (JVM) — `./gradlew :mocap-core:test` → **73 testes, 0 falhas** (1 opcional ignorado sem as capturas do usuário)
 
 | Classe | Testes | O que verifica |
 |---|---|---|
@@ -89,6 +89,42 @@ Blender 5.3 (importadores oficiais) — posição de cada osso comparada ao JSON
 [OK] people-detection.bvh 52 ossos, 538 quadros @12 fps  máx 0,017 cm
 [OK] people-detection.glb / .fbx          máx 0,001 cm
 ```
+### 1.0.6 — pés ancorados no chão (sem deslizar, sem flutuar) e rastreamento facial
+
+**Pedido:** "melhore o anti deslizamento… se a pessoa não estiver se movendo deixar o esqueleto sem se
+mover para os lados, mas se mover certificar se não está voando e deslizando" + "face tracking da boca,
+olhos, sobrancelhas, olhos virando".
+
+**Ancoragem (`FootLocker` reescrito, `GroundMetrics` novo).** Pé apoiado fica preso ao ponto onde pousou
+(a raiz é corrigida pela média das âncoras, sem "vazamento"); a sola mais baixa apoiada fica em y = 0;
+voos ≤ 0,8 s mantêm o arco (saltos), "voos" mais longos (falha da IA) são aterrados; afundar ou flutuar
+é limitado depois da suavização. O detector de contato não aceita mais um pé a mais de 15 cm do chão.
+
+| Clipe (`GroundingTest`) | deslize do pé apoiado | deriva da raiz parada | sola apoiada | quadros flutuando / abaixo do chão |
+|---|---|---|---|---|
+| dança no lugar (sintético) | 0,000 m/s | 0,0 cm/s | 0,3 cm | 0 / 0 — balanço do quadril 12,3 cm (real 12,0) |
+| caminhada (sintético) | 0,004 m/s | 1,0 cm/s | 0,3 cm | contatos: precisão 0,98, revocação 0,95 |
+| warrior / people-detection / face-demographics / openpose | ≤ 0,001 m/s | 0,0 cm/s | 0,2–1,2 cm | 0 / 0 |
+| 2 capturas BVH do usuário (antes → depois) | 0,18 / 0,11 → 0,00 m/s | 14,5 / 11,2 → 0,0 cm/s | — | balanço do quadril preservado (12,6→12,5 e 13,2→13,3 cm), joelhos mudam 0,4° em média |
+
+**Rosto.** Face Landmarker (52 blendshapes + matriz da cabeça) num recorte de 256 px em volta da cabeça
+prevista pela pose; captura `.ktcap` v2 e clipe `.ktclip` v2 guardam o rosto (v1 continua legível).
+Lacunas ≤ 0,4 s são interpoladas, mais longas relaxam para neutro; suavização por canal (piscadas e
+mandíbula com janela curta). Esquerda/direita conferidas no vídeo real contra a geometria da íris
+(correlação do olhar 0,72; piscada sem inversão).
+
+- JVM (`FaceTrackingTest`, vídeo real `face-demographics-walking`, 732 quadros): rosto em 257 quadros;
+  VMD com 4141 chaves de morph e o osso 両目; formato de captura ida-e-volta; lacunas.
+- `VmdExportTest.faceMorphsAndGaze` (mmd-core, aplicado num modelo MMD real): 11 morphs encontrados pelo
+  nome; olho esquerdo fechado → ウィンク = 1,0; olhar para a esquerda da pessoa gira os olhos para a
+  esquerda do modelo (+X) no referencial da cabeça; boca aberta → あ.
+- Android (emulador, CPU): `Vision.tracksTheFace` 4/4 rostos; valores iguais à referência Python no mesmo
+  quadro (piscada 0,47/0,40 × 0,45/0,40; mandíbula 0,02 × 0,02). GPU indisponível → fallback CPU.
+- Android, app completo (`EndToEnd.faceVideoToVmdMorphs`): vídeo → pose + rosto → captura v2 → reconstrução
+  → clipe salvo → VMD: rosto em 6/6 quadros, cobertura 1,0, VMD com まばたき, あ e 両目 em Shift-JIS.
+  Os dois testes usam um corte de 2 s do vídeo `face-demographics-walking`, mantido só localmente
+  (`app/src/androidTest/assets/local/`, fora do git); sem ele são ignorados.
+
 ### 1.0.5 — cabeça virada e abaixada (correção da 1.0.4)
 
 Relato do usuário com a 1.0.4: a cabeça continuava "inclinada". Medido no `jamal34.vmd` que ele exportou:
@@ -202,7 +238,9 @@ malha e ossos de pele. Blender: ossos idênticos à referência (≤ 0,001 cm) e
 BVH relido pelo parser próprio: erro máximo 0,17 mm. Unity/Unreal não puderam ser executados neste
 ambiente; GLB e BVH seguem especificações abertas validadas acima; o FBX foi validado no Blender.
 
-## 6. Android — testes instrumentados (`connectedDebugAndroidTest`) → **8 testes, 0 falhas**
+## 6. Android — testes instrumentados (`connectedDebugAndroidTest`) → **10 testes, 0 falhas**
+
+Na 1.0.6 foram reexecutados `VisionInstrumentedTest` (3) e `EndToEnd.faceVideoToVmdMorphs`; os demais são da 1.0.5.
 
 | Teste | Resultado no aparelho |
 |---|---|
@@ -211,7 +249,9 @@ ambiente; GLB e BVH seguem especificações abertas validadas acima; o FBX foi v
 | VideoPipeline.rotatedVideoIsDecodedUpright | vídeo com rotação 90° → quadros em retrato |
 | VideoPipeline.trimRangeIsRespected | trecho 0,4–0,7 s respeitado |
 | Vision.detectsBodyAndBothHands | 3/3 corpos, 6/6 mãos; largura dos ombros métrica plausível; GPU indisponível no emulador → fallback CPU automático confirmado |
-| Vision.modelsArePackaged | 4 modelos + licenças dentro do APK |
+| Vision.tracksTheFace (1.0.6) | 4/4 rostos; 52 pesos em 0..1, matriz da cabeça presente; valores iguais aos da referência Python |
+| EndToEnd.faceVideoToVmdMorphs (1.0.6) | pipeline com rosto: 6/6 quadros, cobertura 1,0, morphs e 両目 no VMD |
+| Vision.modelsArePackaged | 5 modelos (incl. face_landmarker) + licenças dentro do APK |
 | Ui.homeSettingsLicensesNavigation | Início → Novo projeto (folha) → Configurações → Licenças |
 
 Observação: a primeira execução do teste de UI falhou por *timeout* de foco do sistema (o app demorava
@@ -237,7 +277,11 @@ e o teste foi corrigido (rolagem até o botão e "voltar" real); a reexecução 
 
 ## 8. Build de lançamento
 
-`dist/KineTrace-Mocap-1.0.5.apk` (versionCode 6) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
+`dist/KineTrace-Mocap-1.0.6.apk` (versionCode 7) — 72 MB (+3,7 MB do Face Landmarker), mesma chave
+(certificado SHA-256 `35f60e19…51db35`, instala por cima da 1.0.5).
+SHA-256 do APK `47a25839607b54bc8bf67e452e6e609358957189a46562661a2c8b151f8831ec`.
+
+Versão anterior: `KineTrace-Mocap-1.0.5.apk` (versionCode 6) — 68 MB, assinada com a chave do projeto (`apksigner verify` OK),
 minSdk 28 (Android 9), targetSdk 35, ABIs arm64-v8a + armeabi-v7a, **sem permissão de Internet**.
 SHA-256 `1a31c7acb09477b51aa2bceb9d46d9adf0cf5fa0959b8937c00338c770108927` (mesma chave de assinatura das versões anteriores, instala por cima).
 

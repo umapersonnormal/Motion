@@ -37,6 +37,15 @@ MediaPipe Hand Landmarker (palm detection + hand landmarks)
   Model card: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Hand%20Tracking%20(Lite_Full)%20with%20Fairness%20Oct%202021.pdf
   Saída usada: 21 landmarks por mão (punho e 4 articulações por dedo), 2D e 3D.
 
+MediaPipe Face Landmarker (face detection + face mesh + blendshapes)
+  Arquivo:  face_landmarker.task (float16, "latest")
+  Autor:    Google LLC (MediaPipe)
+  Licença:  Apache License 2.0
+  Fonte:    https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+  Modelo:   https://storage.googleapis.com/mediapipe-models/face_landmarker/
+  Saída usada: 52 coeficientes de expressão (blendshapes: piscadas, olhar,
+  mandíbula, lábios, sobrancelhas) e a matriz de transformação da cabeça.
+
 Integridade: o build verifica o SHA-256 de cada modelo baixado.
 
 -----------------------------------------------------------------------------

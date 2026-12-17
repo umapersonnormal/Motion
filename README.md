@@ -20,15 +20,15 @@ alternativa). O app não tem permissão de Internet.
 | Área | O que está implementado |
 |---|---|
 | Importação | Galeria (Photo Picker), Arquivos (SAF: MP4, MOV, MKV, WebM, 3GP), gravação pela câmera, "Compartilhar/Abrir com" de outros apps; verificação de decodificador; permissão persistente ou cópia local |
-| Pré-análise | Pré-visualização (ExoPlayer), seleção de trecho, taxa de quadros (12–60 fps ou original), qualidade (Lite/Full/Heavy/automática), mãos on/off, FOV da câmera, suavização, foot locking, root motion |
-| Visão computacional | MediaPipe Pose Landmarker (BlazePose GHUM 3D, 33 pontos 2D + 3D métricos) em modo VIDEO; Hand Landmarker (21 pontos/mão) em **recortes ampliados ao redor de cada pulso** guiados pela pose |
-| Reconstrução 3D | Profundidade da raiz por ajuste de perspectiva; troca esquerda/direita; outliers (Hampel); pontes de lacunas; One-Euro bidirecional; estimativa do chão (RANSAC) e da inclinação da câmera; comprimentos de osso constantes; rotações por articulação (eixo + torção) com limites anatômicos; mãos/dedos 3D; reparo de picos; contato com o chão; **foot locking** (estabilização da raiz + IK de duas articulações); análise de locomoção (parado/andando/correndo/saltando/agachado) |
+| Pré-análise | Pré-visualização (ExoPlayer), seleção de trecho, taxa de quadros (12–60 fps ou original), qualidade (Lite/Full/Heavy/automática), mãos on/off, rosto on/off, FOV da câmera, suavização, foot locking, root motion |
+| Visão computacional | MediaPipe Pose Landmarker (BlazePose GHUM 3D, 33 pontos 2D + 3D métricos) em modo VIDEO; Hand Landmarker (21 pontos/mão) em **recortes ampliados ao redor de cada pulso** guiados pela pose; Face Landmarker (52 expressões: piscadas, olhar, boca, sobrancelhas) num recorte ampliado da cabeça |
+| Reconstrução 3D | Profundidade da raiz por ajuste de perspectiva; troca esquerda/direita; outliers (Hampel); pontes de lacunas; One-Euro bidirecional; estimativa do chão (RANSAC) e da inclinação da câmera; comprimentos de osso constantes; rotações por articulação (eixo + torção) com limites anatômicos; mãos/dedos 3D; reparo de picos; contato com o chão; **ancoragem dos pés** (pé apoiado fica fixo no ponto onde pousou, sola no chão, sem flutuar nem afundar; parado = raiz sem deriva lateral; saltos curtos preservados) + IK de duas articulações; **expressão facial** (lacunas curtas interpoladas, longas relaxam para neutro); análise de locomoção (parado/andando/correndo/saltando/agachado) |
 | Visualizador 3D | OpenGL ES 3.0: esqueleto (ossos e articulações) ou **modelo humano** (manequim com skinning na GPU), chão, trajetória, contato dos pés, câmera estimada; orbitar/zoom/pan por toque; vistas Frente/Lados/Costas/Topo/Câmera original; seleção de articulação por toque |
 | Reprodução | Play/pause, quadro a quadro, início/fim, velocidade 0,1×–2×, loop, interpolação entre quadros |
 | Comparação | Vídeo original sincronizado com os landmarks 2D sobrepostos, lado a lado com a reconstrução |
 | Timeline | Régua, faixa de locomoção, mapa de confiança por quadro (ou da articulação selecionada), contatos E/D, poses-chave automáticas, keyframes de edição, trecho selecionado |
 | Edição | Rotação por articulação com propagação suave, mover mão/pé por **IK**, mover quadril, suavizar, remover tremores, corrigir anomalias, interpolar trecho, reverter para a IA, editar contatos, retravar pés, desfazer/refazer, salvamento automático |
-| Exportação | BVH (cm ou m), FBX 7.4 binário, GLB (esqueleto + skin + manequim + animação), CSV (posições por articulação), JSON (tudo, incl. confiança e metadados), **VMD** para MikuMikuDance e modelos MMD (nomes de ossos padrão, 30 qps, IK das pernas desligado); clipe inteiro ou trecho; compartilhar ou "Salvar em…" |
+| Exportação | BVH (cm ou m), FBX 7.4 binário, GLB (esqueleto + skin + manequim + animação), CSV (posições por articulação), JSON (tudo, incl. confiança e metadados), **VMD** para MikuMikuDance e modelos MMD (nomes de ossos padrão, 30 qps, IK das pernas desligado, morphs faciais まばたき/ウィンク/あいうえお/sobrancelhas e olhar em 両目); JSON/CSV incluem os 52 pesos faciais; clipe inteiro ou trecho; compartilhar ou "Salvar em…" |
 | Desempenho | Detecção de RAM/núcleos/SoC → modelo e resolução automáticos; GPU com fallback CPU; decodificação em streaming (1 quadro em memória); captura gravada em disco durante a análise; serviço em primeiro plano + wake lock para vídeos longos |
 
 ---
@@ -64,6 +64,7 @@ Mapeamento dos 13 módulos pedidos:
 ```
 vídeo ─► MediaCodec (YUV→RGB, rotação, escala, amostragem de fps)
       ─► Pose Landmarker (VIDEO) ─► recortes dos pulsos ─► Hand Landmarker ×2
+                                  └► recorte da cabeça ─► Face Landmarker (blendshapes)
       ─► captura .ktcap (gravada em streaming)
       ─► LandmarkTracks: profundidade da raiz (perspectiva) · troca E/D · Hampel · lacunas · One-Euro
       ─► FloorEstimator: chão por RANSAC nos contatos (ou postura) → alinhamento à gravidade
@@ -80,6 +81,7 @@ vídeo ─► MediaCodec (YUV→RGB, rotação, escala, amostragem de fps)
 |---|---|---|
 | **MediaPipe Pose Landmarker** (BlazePose GHUM 3D) | 33 pontos incl. calcanhar/ponta do pé, **3D métrico**, rastreamento temporal, TFLite com GPU, 3 tamanhos, Apache-2.0 | **Usado** (Lite/Full/Heavy conforme o aparelho) |
 | **MediaPipe Hand Landmarker** | 21 pontos/mão (todas as falanges), 3D métrico, Apache-2.0 | **Usado**, em recortes ampliados por pulso |
+| **MediaPipe Face Landmarker** | 478 pontos + 52 blendshapes estilo ARKit + matriz da cabeça, Apache-2.0 | **Usado**, num recorte ampliado da cabeça |
 | MediaPipe Holistic | API legada (não existe na MediaPipe Tasks atual); usa os mesmos modelos de pose/mão | Substituído pela combinação Pose + Hand com recortes |
 | MoveNet | Somente 17 pontos 2D, sem mãos nem pés | Rejeitado (não atende mãos/pés/3D) |
 | RTMPose / ViTPose | 2D apenas; ViTPose pesado demais para celular; exigiria um "lifter" 2D→3D adicional | Não usado |
@@ -89,7 +91,7 @@ vídeo ─► MediaCodec (YUV→RGB, rotação, escala, amostragem de fps)
 
 ## Instalação rápida
 
-O APK pronto está em [`dist/KineTrace-Mocap-1.0.5.apk`](dist/KineTrace-Mocap-1.0.5.apk) (Android 9+,
+O APK pronto está em [`dist/KineTrace-Mocap-1.0.6.apk`](dist/KineTrace-Mocap-1.0.6.apk) (Android 9+,
 ARM 64/32 bits, 68 MB). Copie para o celular e abra (permita "instalar apps desconhecidos" para o
 gerenciador de arquivos). Ele foi assinado com uma chave gerada para este build; para publicar na Play
 Store, gere a sua própria chave (veja `keystore/README.md`) e recompile.

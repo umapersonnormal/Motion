@@ -65,4 +65,32 @@ class EndToEndInstrumentedTest {
         }
         repo.delete(project.id)
     }
+
+    /** Face tracking through the whole app pipeline (local-only asset, see VisionInstrumentedTest). */
+    @Test fun faceVideoToVmdMorphs() = runBlocking {
+        org.junit.Assume.assumeTrue("local face video not provided", TestAssets.has("local/face.mp4"))
+        val ctx = TestAssets.target
+        val repo = ProjectRepository(ctx)
+        val info = VideoImporter.import(ctx, TestAssets.video("local/face.mp4"))
+        val project = repo.create("e2e-face", info, AnalysisConfig(trimStartMs = 0, trimEndMs = info.durationMs, fps = 3.0,
+            poseModel = "pose_landmarker_lite.task", trackHands = false, trackFace = true, maxSide = 768, useGpu = true))
+        MocapPipeline(ctx, repo).run(project)
+        val status = ProcessingState.flow.value
+        Log.i("KTTest", "face pipeline status=$status")
+        assertEquals(Stage.DONE, status.stage)
+        assertTrue("faces ${status.facesDetected} of ${status.framesAnalyzed}", status.facesDetected >= status.framesAnalyzed - 1)
+        val clip = repo.loadClip(project.id)!!
+        val face = clip.face
+        org.junit.Assert.assertNotNull("face track saved with the clip", face)
+        Log.i("KTTest", "face coverage ${face!!.coverage()}")
+        assertTrue(face.coverage() > 0.8)
+        val out = ByteArrayOutputStream()
+        ExportEngine.export(clip, ExportFormat.VMD, out)
+        val b = out.toByteArray()
+        for (name in listOf("まばたき", "あ", "両目")) {
+            val enc = name.toByteArray(java.nio.charset.Charset.forName("Shift_JIS"))
+            assertTrue("VMD has $name", (0..b.size - enc.size).any { i -> enc.indices.all { b[i + it] == enc[it] } })
+        }
+        repo.delete(project.id)
+    }
 }

@@ -58,6 +58,7 @@ fun ProcessingScreen(vm: AppViewModel, projectId: String) {
                 val rate = if (s.framesAnalyzed > 0) s.posesDetected * 100 / s.framesAnalyzed else 0
                 StatRow("Corpo detectado", "${s.posesDetected} quadros ($rate%)", if (rate >= 80) Kt.Green else if (rate >= 40) Kt.Amber else Kt.Red)
                 StatRow("Mãos rastreadas", "${s.handsDetected} detecções")
+                StatRow("Rosto rastreado", "${s.facesDetected} quadros")
             }
             SectionCard("Reconstrução 3D") {
                 StatRow("Status", when {

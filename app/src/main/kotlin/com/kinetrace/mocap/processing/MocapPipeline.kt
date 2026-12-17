@@ -14,12 +14,13 @@ import com.kinetrace.mocap.data.ProjectRepository
 import com.kinetrace.mocap.data.ProjectStatus
 import com.kinetrace.mocap.video.VideoDecoder
 import com.kinetrace.mocap.video.VideoImporter
+import com.kinetrace.mocap.vision.FaceTracker
 import com.kinetrace.mocap.vision.HandTracker
 import com.kinetrace.mocap.vision.PoseDetector
 import java.io.FileOutputStream
 
 /**
- * VideoDecoder -> PoseDetection -> HandTracking -> capture file (streamed) -> Pose3DReconstruction ->
+ * VideoDecoder -> PoseDetection -> Hand/FaceTracking -> capture file (streamed) -> Pose3DReconstruction ->
  * saved clip. Reports progress through [ProcessingState].
  */
 class MocapPipeline(private val context: Context, private val repo: ProjectRepository) {
@@ -40,11 +41,12 @@ class MocapPipeline(private val context: Context, private val repo: ProjectRepos
             val total = decoder.estimatedFrames(v.durationMs * 1000)
             PoseDetector(context, cfg.poseModel, cfg.useGpu).use { pose ->
                 val hands = if (cfg.trackHands) HandTracker(context, cfg.useGpu) else null
+                val faceTracker = if (cfg.trackFace) runCatching { FaceTracker(context, cfg.useGpu) }.getOrNull() else null
                 try {
                     publish { it.copy(stage = Stage.DETECTING, framesTotal = total, accelerator = if (pose.usingGpu) "GPU" else "CPU") }
                     val tmp = repo.captureFile(project.id).let { java.io.File(it.parentFile, it.name + ".tmp") }
                     var writer: CaptureIO.Writer? = null
-                    var poses = 0; var handCount = 0
+                    var poses = 0; var handCount = 0; var faceCount = 0
                     val t0 = SystemClock.elapsedRealtime()
                     var lastPublish = 0L
                     var thumbSaved = false
@@ -56,6 +58,7 @@ class MocapPipeline(private val context: Context, private val repo: ProjectRepos
                         val p = pose.detect(bmp, ptsUs / 1000)
                         var lh: com.kinetrace.core.capture.HandObservation? = null
                         var rh: com.kinetrace.core.capture.HandObservation? = null
+                        var face: com.kinetrace.core.capture.FaceObservation? = null
                         if (p != null) {
                             poses++
                             if (hands != null) {
@@ -63,9 +66,13 @@ class MocapPipeline(private val context: Context, private val repo: ProjectRepos
                                 rh = hands.track(bmp, p, false)
                                 handCount += (if (lh != null) 1 else 0) + (if (rh != null) 1 else 0)
                             }
+                            if (faceTracker != null) {
+                                face = faceTracker.track(bmp, p)
+                                if (face != null) faceCount++
+                            }
                             if (!thumbSaved) { saveThumb(project.id, bmp); thumbSaved = true }
                         }
-                        val frame = CaptureFrame(ptsUs, p, lh, rh)
+                        val frame = CaptureFrame(ptsUs, p, lh, rh, face)
                         writer!!.write(frame)
                         val now = SystemClock.elapsedRealtime()
                         if (now - lastPublish > 250) {
@@ -74,7 +81,7 @@ class MocapPipeline(private val context: Context, private val repo: ProjectRepos
                                 (bmp.height * 360 / maxOf(bmp.width, bmp.height)).coerceAtLeast(2), true)
                             val fps = (index + 1) * 1000f / (now - t0).coerceAtLeast(1)
                             publish {
-                                it.copy(framesAnalyzed = index + 1, framesTotal = maxOf(total, index + 1), posesDetected = poses, handsDetected = handCount,
+                                it.copy(framesAnalyzed = index + 1, framesTotal = maxOf(total, index + 1), posesDetected = poses, handsDetected = handCount, facesDetected = faceCount,
                                     progress = 0.85f * (index + 1) / maxOf(total, index + 1), fpsProcessing = fps, previewFrame = preview, previewCapture = frame,
                                     accelerator = if (pose.usingGpu) "GPU" else "CPU")
                             }
@@ -83,9 +90,10 @@ class MocapPipeline(private val context: Context, private val repo: ProjectRepos
                     writer?.close()
                     if (count == 0 || writer == null) throw IllegalStateException("Nenhum quadro pôde ser decodificado.")
                     tmp.renameTo(repo.captureFile(project.id))
-                    publish { it.copy(framesAnalyzed = count, framesTotal = count, posesDetected = poses, handsDetected = handCount, decoderFallback = decoder.usedFallback) }
+                    publish { it.copy(framesAnalyzed = count, framesTotal = count, posesDetected = poses, handsDetected = handCount, facesDetected = faceCount, decoderFallback = decoder.usedFallback) }
                 } finally {
                     hands?.close()
+                    faceTracker?.close()
                 }
             }
         }

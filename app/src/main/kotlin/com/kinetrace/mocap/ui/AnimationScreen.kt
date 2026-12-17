@@ -405,6 +405,7 @@ private fun AnalysisPanel(vm: AnimationViewModel, app: AppViewModel, frame: Int)
         SectionCard("Qualidade da captura") {
             StatRow("Corpo detectado", "%.0f%% dos quadros".format(m.poseDetectionRate * 100))
             StatRow("Mãos detectadas", "%.0f%% (por mão)".format(m.handDetectionRate * 100))
+            clip.face?.let { StatRow("Rosto rastreado", "%.0f%% dos quadros".format(it.coverage() * 100)) }
             StatRow("Articulações inferidas", "%.0f%% das amostras".format(m.inferredJointRatio * 100), if (m.inferredJointRatio > 0.3) Kt.Amber else Kt.Text)
             StatRow("Quadros interpolados", "${m.interpolatedFrames}")
             StatRow("Anomalias corrigidas", "${m.anomaliesCorrected}")
@@ -446,6 +447,7 @@ private fun AnalysisPanel(vm: AnimationViewModel, app: AppViewModel, frame: Int)
             }
             Text("Barra = flexão total do dedo (vazia = estendido).", color = Kt.TextDim, style = MaterialTheme.typography.bodySmall)
         }
+        clip.face?.let { ft -> SectionCard("Rosto neste quadro") { FaceReadout(ft, frame.coerceIn(0, ft.frameCount - 1)) } }
         SectionCard("Avisos de inferência") {
             m.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Kt.TextDim) }
         }
@@ -502,3 +504,36 @@ private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.the
 
 private fun Modifier.pointerInputTap(onClick: () -> Unit): Modifier =
     this.then(Modifier.pointerInput(Unit) { detectTapGestures { onClick() } })
+
+@Composable
+private fun FaceReadout(ft: com.kinetrace.core.motion.FaceTrack, frame: Int) {
+    val st = com.kinetrace.core.face.FaceState.of(ft, frame)
+    val conf = ft.confidence[frame]
+    if (conf < 0.5f) Text(if (conf > 0f) "Rosto não visto neste quadro — expressão interpolada" else "Rosto não visto — expressão neutra",
+        color = Kt.Amber, style = MaterialTheme.typography.bodySmall)
+    @Composable fun bar(label: String, v: Double) = Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(130.dp), style = MaterialTheme.typography.bodySmall)
+        Canvas(Modifier.weight(1f).height(10.dp)) {
+            drawRect(Kt.SurfaceHi)
+            drawRect(Kt.Teal, size = androidx.compose.ui.geometry.Size(size.width * v.toFloat().coerceIn(0f, 1f), size.height))
+        }
+        Text("%3.0f%%".format(v * 100), Modifier.width(44.dp), style = MaterialTheme.typography.labelSmall, color = Kt.TextDim)
+    }
+    fun eye(c: Double) = when { c > 0.6 -> "fechado"; c > 0.3 -> "semicerrado"; else -> "aberto" }
+    StatRow("Olho esquerdo / direito", "${eye(st.eyeClosedLeft)} / ${eye(st.eyeClosedRight)}")
+    val h = when { st.gazeYawDeg > 4 -> "à esquerda"; st.gazeYawDeg < -4 -> "à direita"; else -> "" }
+    val v = when { st.gazePitchDeg > 4 -> "para cima"; st.gazePitchDeg < -4 -> "para baixo"; else -> "" }
+    StatRow("Olhar", listOf(h, v).filter { it.isNotEmpty() }.joinToString(" e ").ifEmpty { "à frente" } +
+        " (%+.0f°, %+.0f°)".format(st.gazeYawDeg, st.gazePitchDeg))
+    bar("Piscar esq.", st.eyeClosedLeft)
+    bar("Piscar dir.", st.eyeClosedRight)
+    bar("Boca aberta", st.jawOpen)
+    bar("Sorriso", st.smile)
+    bar("Bico / “O”", maxOf(st.pucker, st.funnel))
+    bar("Boca esticada", st.stretch)
+    bar("Sobrancelhas ↑", st.browUp)
+    bar("Preocupação", st.browInnerUp)
+    bar("Sobrancelhas ↓", st.browDown)
+    Text("Esquerda/direita são do ponto de vista da pessoa filmada. Exportado como morphs e olhar no VMD e como pesos no JSON/CSV.",
+        color = Kt.TextDim, style = MaterialTheme.typography.bodySmall)
+}

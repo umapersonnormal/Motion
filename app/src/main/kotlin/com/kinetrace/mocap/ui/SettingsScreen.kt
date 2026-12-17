@@ -66,6 +66,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     AccelerationMode.entries.forEach { a -> FilterChip(s.acceleration == a, { upd { it.copy(acceleration = a) } }, label = { Text(a.label) }) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Rastrear mãos por padrão", Modifier.weight(1f)); Switch(s.trackHands, { v -> upd { it.copy(trackHands = v) } }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Rastrear rosto por padrão", Modifier.weight(1f)); Switch(s.trackFace, { v -> upd { it.copy(trackFace = v) } }) }
                 Text("Taxa de quadros padrão: ${s.defaultFps} fps")
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(15, 24, 30, 60).forEach { f -> FilterChip(s.defaultFps == f, { upd { it.copy(defaultFps = f) } }, label = { Text("$f") }) }

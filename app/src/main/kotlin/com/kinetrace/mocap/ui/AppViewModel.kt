@@ -51,7 +51,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val s = settings.value
                 val cfg = AnalysisConfig(
                     trimStartMs = 0, trimEndMs = info.durationMs, fps = minOf(s.defaultFps.toDouble(), info.frameRate.coerceAtLeast(1.0)),
-                    poseModel = device.poseModel(s.quality), trackHands = s.trackHands, maxSide = device.analysisMaxSide(),
+                    poseModel = device.poseModel(s.quality), trackHands = s.trackHands, trackFace = s.trackFace, maxSide = device.analysisMaxSide(),
                     useGpu = device.useGpu(s.acceleration), fovDeg = s.fovDeg.toDouble(), smoothing = s.smoothing.toDouble(),
                     footLocking = s.footLocking, rootMotion = s.rootMotion
                 )
