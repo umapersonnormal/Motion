@@ -109,7 +109,7 @@ object VmdExporter {
         return m
     }
 
-    class Result(val frames: Int, val boneKeys: Int, val bytes: Int)
+    class Result(val frames: Int, val boneKeys: Int, val bytes: Int, val morphKeys: Int = 0)
 
     fun write(clip: MotionClip, out: OutputStream, modelName: String = "KineTrace"): Result {
         val sk = clip.skeleton
@@ -181,11 +181,36 @@ object VmdExporter {
             }
         }
 
+        // ---- face: standard morphs and the eye bone (両目), when the face was tracked
+        data class MorphKey(val name: String, val frame: Int, val weight: Float)
+        val morphKeys = ArrayList<MorphKey>()
+        clip.face?.let { fc ->
+            val keyed = HashMap<String, Float>(); val keyedAt = HashMap<String, Int>(); val prev = HashMap<String, Float>()
+            for (f in 0..n) {
+                val st = com.kinetrace.core.face.FaceState.at(fc, f / FPS * clip.fps)
+                for ((name, w) in com.kinetrace.core.face.MmdFaceMapping.morphs(st)) {
+                    val v = w.toFloat()
+                    // keys only where the value changes (small files); the previous frame is keyed too when the
+                    // value had been held, so MMD's linear interpolation does not stretch the change back in time
+                    if (f == 0 || f == n || kotlin.math.abs(v - keyed.getValue(name)) > 0.004f) {
+                        if (f > 0 && keyedAt.getValue(name) < f - 1) morphKeys += MorphKey(name, f - 1, prev.getValue(name))
+                        morphKeys += MorphKey(name, f, v); keyed[name] = v; keyedAt[name] = f
+                    }
+                    prev[name] = v
+                }
+                val k = com.kinetrace.core.face.MmdFaceMapping.EYE_BONE_SCALE
+                val yaw = Math.toRadians(st.gazeYawDeg * k); val pitch = Math.toRadians(st.gazePitchDeg * k)
+                // KineTrace axes: + yaw about Y turns the eyes towards the subject's left (+X), up = -X rotation
+                val eye = Quat.axisAngle(Vec3.UNIT_Y, yaw) * Quat.axisAngle(Vec3.UNIT_X, -pitch)
+                keys += Key("両目", f, Vec3.ZERO, mmdQuat(eye))
+            }
+        }
+
         // ---- binary VMD
         val sjis: Charset = try { Charset.forName("windows-31j") } catch (e: Exception) { Charset.forName("Shift_JIS") }
         fun fixed(s: String, len: Int): ByteArray { val b = s.toByteArray(sjis); return ByteArray(len).also { System.arraycopy(b, 0, it, 0, minOf(b.size, len)) } }
         val ikNames = listOf("左足ＩＫ", "右足ＩＫ", "左つま先ＩＫ", "右つま先ＩＫ")
-        val size = 30 + 20 + 4 + keys.size * 111 + 4 + 4 + 4 + 4 + 4 + (4 + 1 + 4 + ikNames.size * 21)
+        val size = 30 + 20 + 4 + keys.size * 111 + 4 + morphKeys.size * 23 + 4 + 4 + 4 + 4 + (4 + 1 + 4 + ikNames.size * 21)
         val buf = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
         buf.put(fixed("Vocaloid Motion Data 0002", 30))
         buf.put(fixed(modelName, 20))
@@ -199,7 +224,8 @@ object VmdExporter {
             buf.putFloat(key.rot.x.toFloat()); buf.putFloat(key.rot.y.toFloat()); buf.putFloat(key.rot.z.toFloat()); buf.putFloat(key.rot.w.toFloat())
             buf.put(interp)
         }
-        buf.putInt(0) // morphs
+        buf.putInt(morphKeys.size)
+        for (m in morphKeys) { buf.put(fixed(m.name, 15)); buf.putInt(m.frame); buf.putFloat(m.weight) }
         buf.putInt(0) // camera
         buf.putInt(0) // light
         buf.putInt(0) // self shadow
@@ -207,6 +233,6 @@ object VmdExporter {
         buf.putInt(0); buf.put(1.toByte()); buf.putInt(ikNames.size)
         for (nme in ikNames) { buf.put(fixed(nme, 20)); buf.put(0.toByte()) }
         out.write(buf.array(), 0, buf.position())
-        return Result(n + 1, keys.size, buf.position())
+        return Result(n + 1, keys.size, buf.position(), morphKeys.size)
     }
 }

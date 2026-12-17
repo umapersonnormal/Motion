@@ -17,11 +17,12 @@ import java.io.OutputStream
  * analysis so long videos never need to be held in memory.
  *
  * Layout: magic "KTCAP" | int version | header fields | frames until EOF.
- * Frame: long tsUs | byte flags (1=pose, 2=left hand, 4=right hand) | payloads.
+ * Frame: long tsUs | byte flags (1=pose, 2=left hand, 4=right hand, 8=face, 16=face matrix) | payloads.
+ * Version 2 adds the face (blendshapes, optional matrix); version 1 files are still read.
  */
 object CaptureIO {
     private val MAGIC = byteArrayOf('K'.code.toByte(), 'T'.code.toByte(), 'C'.code.toByte(), 'A'.code.toByte(), 'P'.code.toByte())
-    const val VERSION = 1
+    const val VERSION = 2
 
     class Writer(out: OutputStream, header: CaptureHeader) : Closeable {
         private val dos = DataOutputStream(BufferedOutputStream(out, 1 shl 16))
@@ -46,6 +47,8 @@ object CaptureIO {
             if (frame.pose != null) flags = flags or 1
             if (frame.leftHand != null) flags = flags or 2
             if (frame.rightHand != null) flags = flags or 4
+            if (frame.face != null) flags = flags or 8
+            if (frame.face?.transform != null) flags = flags or 16
             dos.writeByte(flags)
             frame.pose?.let { p ->
                 for (v in p.image) dos.writeFloat(v)
@@ -56,6 +59,11 @@ object CaptureIO {
                 dos.writeFloat(h.score)
                 for (v in h.image) dos.writeFloat(v)
                 for (v in h.world) dos.writeFloat(v)
+            }
+            frame.face?.let { fc ->
+                dos.writeFloat(fc.score)
+                for (v in fc.blendshapes) dos.writeFloat(v)
+                fc.transform?.let { m -> for (v in m) dos.writeFloat(v) }
             }
             framesWritten++
         }
@@ -74,7 +82,7 @@ object CaptureIO {
         dis.readFully(magic)
         require(magic.contentEquals(MAGIC)) { "Not a KineTrace capture file" }
         val version = dis.readInt()
-        require(version == VERSION) { "Unsupported capture version $version" }
+        require(version in 1..VERSION) { "Unsupported capture version $version" }
         val header = CaptureHeader(
             frameWidth = dis.readInt(),
             frameHeight = dis.readInt(),
@@ -94,7 +102,12 @@ object CaptureIO {
                 } else null
                 val left = if (flags and 2 != 0) readHand(dis) else null
                 val right = if (flags and 4 != 0) readHand(dis) else null
-                frames.add(CaptureFrame(ts, pose, left, right))
+                val face = if (flags and 8 != 0) {
+                    val score = dis.readFloat()
+                    val bs = readFloats(dis, FaceLm.COUNT)
+                    FaceObservation(score, bs, if (flags and 16 != 0) readFloats(dis, 16) else null)
+                } else null
+                frames.add(CaptureFrame(ts, pose, left, right, face))
             } catch (e: EOFException) {
                 break // truncated last frame (e.g. analysis interrupted): keep what is complete
             }

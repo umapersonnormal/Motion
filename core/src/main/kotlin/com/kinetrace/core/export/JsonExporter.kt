@@ -45,6 +45,11 @@ object JsonExporter {
             out.write(l.segments.joinToString(",") { "{\"start\":${it.start},\"end\":${it.end},\"state\":${esc(it.state.name)}}" })
             out.write("]},\n")
         }
+        clip.face?.let { fc ->
+            out.write("\"face\":{\"model\":\"MediaPipe Face Landmarker blendshapes\",\"coverage\":${n(fc.coverage())},\"channels\":[")
+            out.write(com.kinetrace.core.capture.FaceLm.CHANNELS.joinToString(",") { esc(it) })
+            out.write("],\"note\":\"Left/Right are the subject's own sides; per frame: face weights 0..1 and faceConfidence (0 = not seen, relaxed to neutral)\"},\n")
+        }
         out.write("\"frames\":[\n")
         val pos = Array(sk.size) { Vec3.ZERO }
         val rot = Array(sk.size) { Quat.IDENTITY }
@@ -61,7 +66,13 @@ object JsonExporter {
                 sb.append(",\"positions\":[").append(pos.joinToString(",") { v3(it) }).append(']')
             }
             sb.append(",\"confidence\":[").append((0 until sk.size).joinToString(",") { String.format(Locale.US, "%.3f", clip.confidence(f, it)) }).append(']')
-            sb.append(",\"contacts\":[").append(clip.contact(f, true)).append(',').append(clip.contact(f, false)).append("]}")
+            sb.append(",\"contacts\":[").append(clip.contact(f, true)).append(',').append(clip.contact(f, false)).append(']')
+            clip.face?.let { fc ->
+                sb.append(",\"face\":[")
+                for (c in 0 until com.kinetrace.core.motion.FaceTrack.CH) { if (c > 0) sb.append(','); sb.append(String.format(Locale.US, "%.3f", fc.get(f, c))) }
+                sb.append("],\"faceConfidence\":").append(String.format(Locale.US, "%.2f", fc.confidence[f]))
+            }
+            sb.append('}')
             if (f < clip.frameCount - 1) sb.append(',')
             sb.append('\n')
             out.write(sb.toString())

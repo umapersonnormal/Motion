@@ -154,4 +154,35 @@ class VmdExportTest {
             assertTrue(worst < 0.5)
         }
     }
+
+    /** Face: every exported morph exists in a standard model, and the eyes turn towards the side the person looks. */
+    @Test fun faceMorphsAndGaze() {
+        val model = MmdLoader.loadModel(TestAssets.file("teto/Kasane Teto SV_TEX.pmx").readBytes())
+        val c = clip("warrior.ktcap")
+        val L = com.kinetrace.core.capture.FaceLm
+        val fc = com.kinetrace.core.motion.FaceTrack(c.frameCount)
+        for (f in 0 until c.frameCount) {
+            fc.confidence[f] = 1f
+            // first half: looks to the subject's left with the left eye closed; second half: mouth open "a"
+            if (f < c.frameCount / 2) { fc.set(f, L.LOOK_OUT_L, 1f); fc.set(f, L.LOOK_IN_R, 1f); fc.set(f, L.BLINK_L, 1f) }
+            else fc.set(f, L.JAW_OPEN, 0.6f)
+        }
+        c.face = fc
+        val motion = VmdParser.parse(export(c))
+        val names = model.morphs.map { LeReader.vmdKey(it.name, 15) }.toSet()
+        println("face morphs in VMD: ${motion.morphs.keys}; missing in model: ${motion.morphs.keys - names}")
+        assertTrue(motion.morphs.keys.containsAll(com.kinetrace.core.face.MmdFaceMapping.MORPHS))
+        assertTrue((motion.morphs.keys - names).isEmpty())
+        val bind = MotionBinding(model, motion); val rt = MmdRuntime(model)
+        bind.apply(2f, rt); rt.update()
+        // relative to the head (the warrior pose turns the head itself); MMD: the model looks towards -Z, left is +X
+        val eye = model.boneByName.getValue("左目"); val head = model.boneByName.getValue("頭")
+        val look = (rt.worldRot[head].conjugate() * rt.worldRot[eye]).rotate(Vec3(0.0, 0.0, -1.0))
+        println("left eye, in the head's frame, looks towards %s (model's left is +X)".format(look))
+        assertTrue(look.x > 0.1)
+        assertEquals(1f, rt.morphWeights[model.morphByName.getValue("ウィンク")], 0.01f)
+        bind.apply(motion.maxFrame - 2f, rt); rt.update()
+        assertTrue(rt.morphWeights[model.morphByName.getValue("あ")] > 0.5f)
+        assertEquals(0f, rt.morphWeights[model.morphByName.getValue("ウィンク")], 0.01f)
+    }
 }

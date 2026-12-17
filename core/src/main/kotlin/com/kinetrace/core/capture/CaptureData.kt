@@ -39,12 +39,27 @@ class HandObservation(
     }
 }
 
+class FaceObservation(
+    /** Face-landmarker confidence (face presence). */
+    val score: Float,
+    /** [FaceLm.COUNT] blendshape weights 0..1 in [FaceLm.CHANNELS] order. */
+    val blendshapes: FloatArray,
+    /** Facial transformation matrix (4x4, column-major, MediaPipe canonical face -> camera), or null. */
+    val transform: FloatArray?
+) {
+    init {
+        require(blendshapes.size == FaceLm.COUNT)
+        require(transform == null || transform.size == 16)
+    }
+}
+
 class CaptureFrame(
     /** Presentation timestamp in the source video (microseconds). */
     val timestampUs: Long,
     val pose: PoseObservation?,
     val leftHand: HandObservation?,
-    val rightHand: HandObservation?
+    val rightHand: HandObservation?,
+    val face: FaceObservation? = null
 )
 
 data class CaptureHeader(
@@ -63,6 +78,7 @@ data class CaptureHeader(
 class CaptureData(val header: CaptureHeader, val frames: List<CaptureFrame>) {
     val size get() = frames.size
     fun poseDetectionRate(): Double = if (frames.isEmpty()) 0.0 else frames.count { it.pose != null }.toDouble() / frames.size
+    fun faceDetectionRate(): Double = if (frames.isEmpty()) 0.0 else frames.count { it.face != null }.toDouble() / frames.size
     fun handDetectionRate(): Double = if (frames.isEmpty()) 0.0 else
         frames.sumOf { (if (it.leftHand != null) 1 else 0) + (if (it.rightHand != null) 1 else 0) }.toDouble() / (2.0 * frames.size)
 }

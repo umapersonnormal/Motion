@@ -63,7 +63,9 @@ class MotionClip(
     val contacts: ByteArray = ByteArray(frameCount * 2),
     val sourceTimesUs: LongArray = LongArray(frameCount) { (it * 1_000_000.0 / fps).toLong() },
     var meta: ClipMeta = ClipMeta(),
-    var locomotion: LocomotionSummary? = null
+    var locomotion: LocomotionSummary? = null,
+    /** Facial expression per frame (blendshapes), or null when the face was not tracked. */
+    var face: FaceTrack? = null
 ) {
     val jointCount get() = skeleton.size
     val durationSeconds get() = if (frameCount <= 1) 0.0 else (frameCount - 1) / fps
@@ -108,7 +110,7 @@ class MotionClip(
 
     fun copy(): MotionClip = MotionClip(
         skeleton, fps, frameCount, rootPositions.copyOf(), rotations.copyOf(), confidence.copyOf(),
-        contacts.copyOf(), sourceTimesUs.copyOf(), meta, locomotion
+        contacts.copyOf(), sourceTimesUs.copyOf(), meta, locomotion, face?.copy()
     )
 
     /** New clip containing frames [start..endInclusive] (time restarts at 0). */
@@ -119,7 +121,7 @@ class MotionClip(
         return MotionClip(skeleton, fps, n, snap.root, snap.rotations, snap.confidence, snap.contacts,
             sourceTimesUs.copyOfRange(s, e + 1), meta, locomotion?.let { l ->
                 l.copy(segments = l.segments.filter { it.end >= s && it.start <= e }.map { it.copy(start = maxOf(0, it.start - s), end = minOf(n - 1, it.end - s)) })
-            })
+            }, face?.range(s, e))
     }
 
     /** Frame-range snapshot used by undo. */
@@ -147,6 +149,22 @@ class MotionClip(
         for (j in 0 until jointCount) s += confidence(f, j)
         return s / jointCount
     }
+}
+
+/**
+ * Facial expression track: [com.kinetrace.core.capture.FaceLm.COUNT] blendshape weights per frame (0..1) and a
+ * per-frame confidence (0 where the face was not seen and the expression was bridged or relaxed to neutral).
+ */
+class FaceTrack(val frameCount: Int, val weights: FloatArray = FloatArray(frameCount * CH), val confidence: FloatArray = FloatArray(frameCount)) {
+    init { require(weights.size == frameCount * CH && confidence.size == frameCount) }
+    fun get(f: Int, c: Int) = weights[f * CH + c]
+    fun set(f: Int, c: Int, v: Float) { weights[f * CH + c] = v.coerceIn(0f, 1f) }
+    fun copy() = FaceTrack(frameCount, weights.copyOf(), confidence.copyOf())
+    fun range(s: Int, e: Int) = FaceTrack(e - s + 1, weights.copyOfRange(s * CH, (e + 1) * CH), confidence.copyOfRange(s, e + 1))
+    /** Share of frames where the face was actually seen. */
+    fun coverage(): Double = if (frameCount == 0) 0.0 else confidence.count { it >= 0.5f }.toDouble() / frameCount
+
+    companion object { val CH = com.kinetrace.core.capture.FaceLm.COUNT }
 }
 
 class ClipSnapshot(

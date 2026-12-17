@@ -17,7 +17,8 @@ import java.io.OutputStream
 /** Binary persistence of a [MotionClip] (project file). */
 object ClipIO {
     private const val MAGIC = 0x4B54434C // "KTCL"
-    private const val VERSION = 1
+    /** 2 adds the face track; version 1 clips are still read. */
+    private const val VERSION = 2
 
     fun write(clip: MotionClip, file: File) {
         val tmp = File(file.parentFile, file.name + ".tmp")
@@ -61,6 +62,13 @@ object ClipIO {
             d.writeInt(loco.steps); d.writeDouble(loco.distanceMeters); d.writeDouble(loco.averageSpeed)
             d.writeDouble(loco.maxSpeed); d.writeDouble(loco.cadenceStepsPerMin)
         }
+        val face = clip.face
+        d.writeBoolean(face != null)
+        if (face != null) {
+            d.writeInt(FaceTrack.CH)
+            for (v in face.weights) d.writeFloat(v)
+            for (v in face.confidence) d.writeFloat(v)
+        }
         d.flush()
     }
 
@@ -69,7 +77,8 @@ object ClipIO {
     fun read(input: InputStream): MotionClip {
         val d = DataInputStream(BufferedInputStream(input, 1 shl 16))
         require(d.readInt() == MAGIC) { "Not a KineTrace clip" }
-        require(d.readInt() == VERSION) { "Unsupported clip version" }
+        val version = d.readInt()
+        require(version in 1..VERSION) { "Unsupported clip version" }
         val n = d.readInt()
         val joints = ArrayList<JointDef>(n)
         val offsets = Array(n) { Vec3.ZERO }
@@ -101,7 +110,12 @@ object ClipIO {
             val segs = List(d.readInt()) { LocomotionSegment(d.readInt(), d.readInt(), LocomotionState.entries[d.readByte().toInt()]) }
             LocomotionSummary(segs, d.readInt(), d.readDouble(), d.readDouble(), d.readDouble(), d.readDouble())
         } else null
-        return MotionClip(sk, fps, fc, root, rot, conf, contacts, times, meta, loco)
+        val face = if (version >= 2 && d.readBoolean()) {
+            val ch = d.readInt()
+            require(ch == FaceTrack.CH) { "Unsupported face channel count $ch" }
+            FaceTrack(fc, FloatArray(fc * ch) { d.readFloat() }, FloatArray(fc) { d.readFloat() })
+        } else null
+        return MotionClip(sk, fps, fc, root, rot, conf, contacts, times, meta, loco, face)
     }
 
     private fun writeVec(d: DataOutputStream, v: Vec3) { d.writeDouble(v.x); d.writeDouble(v.y); d.writeDouble(v.z) }

@@ -15,7 +15,10 @@ object CsvExporter {
             val n = sk.name(j)
             sb.append(",${n}_x,${n}_y,${n}_z,${n}_conf")
         }
-        sb.append(",contact_left,contact_right\n")
+        sb.append(",contact_left,contact_right")
+        val face = clip.face
+        if (face != null) { for (c in com.kinetrace.core.capture.FaceLm.CHANNELS) sb.append(",face_").append(c); sb.append(",face_confidence") }
+        sb.append('\n')
         out.write(sb.toString())
         val pos = Array(sk.size) { Vec3.ZERO }
         val rot = Array(sk.size) { Quat.IDENTITY }
@@ -28,7 +31,12 @@ object CsvExporter {
                 val p = pos[j]
                 sb.append(String.format(Locale.US, ",%.5f,%.5f,%.5f,%.3f", p.x, p.y, p.z, clip.confidence(f, j)))
             }
-            sb.append(',').append(if (clip.contact(f, true)) 1 else 0).append(',').append(if (clip.contact(f, false)) 1 else 0).append('\n')
+            sb.append(',').append(if (clip.contact(f, true)) 1 else 0).append(',').append(if (clip.contact(f, false)) 1 else 0)
+            if (face != null) {
+                for (c in 0 until com.kinetrace.core.motion.FaceTrack.CH) sb.append(String.format(Locale.US, ",%.3f", face.get(f, c)))
+                sb.append(String.format(Locale.US, ",%.2f", face.confidence[f]))
+            }
+            sb.append('\n')
             out.write(sb.toString())
         }
         out.flush()

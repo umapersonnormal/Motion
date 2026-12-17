@@ -173,6 +173,7 @@ class Pose3DReconstructor(private val params: ReconstructionParams = Reconstruct
             FootLocker.apply(clip, params.rootStabilization, grounding = params.grounding)
             slideAfter = FootContactDetector.slideMetric(clip)
         }
+        clip.face = com.kinetrace.core.face.FaceReconstruction.build(trimmed.frames, fps)
         progress.update("Analisando locomoção", 0.94)
         clip.locomotion = LocomotionAnalyzer.analyze(clip)
 
